@@ -10,15 +10,18 @@ Lista narastająca. Pozycja znika dopiero po naprawie.
 7. Część cech państw jest tylko opisem. Cele dziejowe dają roszczenia do ziem, ale za ich spełnienie nie ma nagrody (etap 5).
 8. Umiejętności i cechy władców z 1080 r. to ocena autorska. Brzemię rzadko dokucza komputerowi (mediana bliska zera).
 9. Brak dźwięku. Przenieść z archiwum w etapie 5.
-10. Start nierówny: w 200 kampaniach pierwsze miejsce zajmują głównie Cesarstwo (45%), Francja (39%) i Bizancjum (12%). Polska ani razu.
+10. Start nierówny: w 200 kampaniach pierwsze miejsce zajmują głównie Cesarstwo (47%), Francja (40%) i Bizancjum (6%). Polska ani razu. Wojny domowe tego nie wyrównały.
 11. Różnica sił 1,5 do 1 niemal przesądza bitwę. Sprawdzić, czy to nie za ostro.
 12. Bez realizacji z planu: uniwersytet, blokady portów, podkop i przekupstwo przy oblężeniu, unikanie bitwy, faza manewru i pogoda.
 13. Francja miała zaczynać z luźnymi wasalami (Flandria, Anjou, Akwitania, Tuluza). Dziś to prowincje niezależne.
 14. Poziomy trudności zmieniają głównie śmiałość rywali wobec gracza (Legenda także dochód), a nie jakość ich planowania.
-15. Komputer prowadzi ok. 101 wojen na 100 lat (było 128). Sprawdzić w grze, czy świat nie jest zbyt niespokojny.
-16. Bierna Polska upada po ok. 61 latach na Łatwym i 26 na Zwykłym (mediana z 40 kampanii). Sprawdzić z żywym graczem, czy to dobre tempo.
+15. Komputer prowadzi ok. 104 wojny na 100 lat. Sprawdzić w grze, czy świat nie jest zbyt niespokojny.
+16. Bierna Polska upada po ok. 55 latach na Łatwym i 33 na Zwykłym (mediana z 40 kampanii). Sprawdzić z żywym graczem, czy to dobre tempo.
 17. Dwie równe armie z samych włóczników zawsze się blokują i wygrywa obrońca. Sprawdzić, czy to nie za sztywne.
 18. Unikalne formacje mają nierówną przewagę nad zwykłym odpowiednikiem. Do wyrównania w etapie 6.
 19. Widoki budowli są umowne i pokazują typ architektury z epoki. Wygląd grodów, świątyń i strojów trzeba sprawdzić w literaturze.
-20. Herby i ikony interfejsu są jeszcze płaskie, w starszym stylu niż reszta grafiki.
+20. Herby państw i ikony interfejsu są jeszcze płaskie. Tarcze rodów możnych mają już nowy styl.
 21. W dużych bitwach jazda stoi zbyt ciasno i zlewa się w plamę.
+22. Możni są dla gracza za łagodni: kto zgadza się na wszystko, prawie nie widzi spisków, a kto wszystkiego odmawia, ma ok. 1 wojnę domową na 100 lat. Zaostrzyć w etapie 6.
+23. Buntownicy w wojnie domowej nie mają armii polowych. Trzymają miasta i mogą przeciągać sąsiednie ziemie.
+24. Prawa dziedziczenia państw są uproszczone, a tarcze rodów umowne (herbów rodowych w 1080 r. jeszcze nie było). Do sprawdzenia w literaturze.

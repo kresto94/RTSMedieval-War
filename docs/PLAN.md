@@ -183,7 +183,7 @@ Bitwa trwa na ekranie 15-30 s, z przyspieszeniem i pominięciem. Potem gra podaj
 
 ### Dwór, możni i unikalne wojska (rozszerzenie etapu 4)
 - **4a, dwór i wojska:** 6-12 osób na państwo, wiek, śmierć, małżeństwa. Władca ma cztery umiejętności, dwie cechy i brzemię (0-100): czyny wbrew charakterowi je zwiększają, od 50 słabną umiejętności, przy 100 władca się załamuje. Każde państwo ma jedną unikalną formację i trzy własne ulepszenia.
-- **4b, sukcesja i możni:** seniorat, elekcja, primogenitura i wybór doży. Podział ziem zapowiadany z wyprzedzeniem. 3-5 rodów możnych z żądaniami: ziemia, inny władca, niższe podatki. Dług: przysługa lub sekret, które wymuszają jedną zgodę.
+- **4b, sukcesja i możni (zrobione):** seniorat, elekcja, primogenitura i wybór doży. Podział ziem zapowiadany z wyprzedzeniem. 3-5 rodów możnych z żądaniami: ziemia, inny władca, niższe podatki. Dług: przysługa lub sekret, które wymuszają jedną zgodę.
 - **4c, wiara:** łaska papieża, ekskomunika, dżihad i krucjaty ze wspólnym skarbcem. Łup dzieli się według wkładu wojska i pieniędzy.
 - **Wygaśnięcie rodu:** możni wybierają nową dynastię, a tron chwieje się przez 6 lat. Gra trwa dalej, przegrywa się tylko przez utratę ziem.
 

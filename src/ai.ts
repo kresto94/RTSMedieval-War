@@ -4,17 +4,18 @@ import * as X from './diplo.ts';
 import { eliteOf } from './elite.ts';
 import { nerve, unite } from './people.ts';
 import { FACTIONS } from './factions.ts';
+import { rebels } from './nobles.ts';
 import { assault, atWar, besieger, budget, buildBlock, buildCost, buyShip, chance, culture, dist, enemies, fac, foesAt, isCapital, lands, march, might, PATTERN, power, reach, recruit, recruitBlock, roll, SEA_RANGE, shipMax, siegeRate, split, startBuild, startUp, upCost, supply, type Army, type BId, type State } from './game.ts';
 import { P } from './world.ts';
 /** Śmiałość wobec gracza zależnie od poziomu: łatwy, zwykły, trudny, legenda. */
 const NERVE = [.6, 1, 1.2, 1.3];
 
 // ---------- wybór celu ----------
-export function wish(s: State, f: string, i: number) { const o = s.owner[i], inc = s.pop[i] * (.05 + .015 * P[i].fert); return 8 + inc * .7 + (P[i].owner === f ? 34 : X.GOALS[f].has(i) ? 26 : 0) - s.fort[i] * 5 - (P[i].faith !== fac(f)!.faith ? 5 : 0) + P[i].adj.filter(n => s.owner[n] === f).length * 4 - (o ? 4 : 0); }
+export function wish(s: State, f: string, i: number) { const o = s.owner[i], inc = s.pop[i] * (.05 + .015 * P[i].fert); return 8 + inc * .7 + (P[i].owner === f ? 34 : X.GOALS[f].has(i) ? 26 : 0) + (s.nob.reb[i] === f ? 45 : 0) - s.fort[i] * 5 - (P[i].faith !== fac(f)!.faith ? 5 : 0) + P[i].adj.filter(n => s.owner[n] === f).length * 4 - (o ? 4 : 0); }
 function nearSea(s: State, f: string, i: number) { return P[i].port && P[i].sea.some(([n, km]) => km <= Math.min(700, SEA_RANGE) && s.owner[n] === f); }
 function chooseAim(s: State, f: string, r: () => number) {
   const l = lands(s, f), foes = enemies(s, f), my = X.strength(s, f), cand = new Set<number>(), fleet = shipMax(s, f) >= 3; for (const i of l) { for (const n of P[i].adj) if (s.owner[n] !== f) cand.add(n); if (fleet && P[i].port) for (const [n, km] of P[i].sea) if (km <= 700 && s.owner[n] !== f) cand.add(n); }
-  let best = -1, top = 12; for (const i of cand) {
+  const civil = s.nob.war[f] && !foes.length ? new Set(rebels(s, f)) : null; let best = -1, top = 12; for (const i of cand) { if (civil && !civil.has(i)) continue;
     const o = s.owner[i]; if (o && X.access(s, f, o)) continue; if (foes.length && !foes.includes(o) && o) continue; let w = wish(s, f, i) + r() * 10 - (P[i].adj.some(n => s.owner[n] === f) ? 0 : 8);
     if (o && !foes.includes(o)) { if (X.warStop(s, f, o)) continue; const c = X.casus(s, f, o), op = X.opinion(s, f, o), k = my / X.bloc(s, o, f) * nerve(s, f, c, fac(o)!.faith === fac(f)!.faith) * (o === s.player ? NERVE[s.dip.hard] : 1); if (o === 'pap' && fac(f)!.faith === 'cat' && r() < .85) continue; if (op > 30 || k < (c ? 1.05 : 1.45)) continue; w += Math.min(14, (k - 1) * 12) - op * .15 - (c ? 0 : 12) - s.dip.aggr[f] * .5; }
     if (!o) { if (my < s.gar[i] / 250 * 9 + s.fort[i] * 10) continue; w -= s.dip.aggr[f] * .25; } if (l.length >= 12) w -= (l.length - 11) * 4; if (besieger(s, i)) w -= 20; if (w > top) { top = w; best = i; }

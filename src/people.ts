@@ -2,6 +2,7 @@
 import { FACTIONS } from './factions.ts';
 import { atWar, enemies, fac, lands, roll, type Army, type State } from './game.ts';
 import { remember, strength, say } from './diplo.ts';
+import { lawOf, partition } from './nobles.ts';
 export type Skill = 'war' | 'gov' | 'dip' | 'int';
 export const SKILLS: Record<Skill, [string, string]> = { war: ['Wojna', 'Dowodzenie, gdy sam prowadzi armię.'], gov: ['Zarząd', 'Każdy punkt powyżej 5 to +1,5% dochodu.'], dip: ['Dyplomacja', 'Punkty powyżej 5 poprawiają stosunki.'], int: ['Intryga', 'Każdy punkt powyżej 5 zmniejsza niepokój.'] };
 export type Trait = 'amb' | 'skr' | 'sro' | 'mil' | 'hoj' | 'ska' | 'wal' | 'ost' | 'pob' | 'cyn';
@@ -49,10 +50,12 @@ export function relation(s: State, p: Person): string {
   const k = king(s, p.f); if (!k) return 'dworzanin'; const w = p.sex; if (p.id === k.id) return 'panujący'; if (k.sp === p.id) return w ? 'żona' : 'mąż'; if (p.pa === k.id || p.ma === k.id) return w ? 'córka' : 'syn'; if (k.pa === p.id) return 'ojciec'; if (k.ma === p.id) return 'matka';
   if (k.pa !== undefined && k.pa === p.pa) return w ? 'siostra' : 'brat'; if (p.gp === k.id) return w ? 'wnuczka' : 'wnuk'; if (p.gp !== undefined && p.gp === k.pa) return w ? 'bratanica' : 'bratanek'; const m = person(s, p.sp); if (!p.blood && m && m.id !== k.id) return w ? `żona: ${m.name}` : `mąż: ${m.name}`; return w ? 'krewna' : 'krewny';
 }
-/** Kolejka do tronu: synowie, wnukowie, bracia, bratankowie, dalsi krewni, na końcu kobiety z rodu. */
+/** Kolejka do tronu według prawa: pierworodztwo, seniorat albo elekcja w rodzie. Wskazany następca ma pierwszeństwo (w elekcji: przewagę). */
 export function heirs(s: State, f: string): Person[] {
   if (ELECT.has(f)) return []; const k = s.court.king[f], K = person(s, k); const rank = (p: Person) => (p.pa === k || p.ma === k ? 0 : p.gp === k ? 1 : K && K.pa !== undefined && p.pa === K.pa ? 2 : K && K.pa !== undefined && p.gp === K.pa ? 3 : 4) + (p.sex ? 5 : 0);
-  return family(s, f).filter(p => p.blood && p.id !== k).sort((a, b) => rank(a) - rank(b) || a.born - b.born);
+  const l = family(s, f).filter(p => p.blood && p.id !== k), law = lawOf(s, f), w = s.nob.will[f], kid = (p: Person) => ageOf(s, p) < 16 ? 1 : 0, vote = (p: Person) => p.sk.war + p.sk.gov + p.sk.dip + p.sk.int + (p.id === w ? 8 : 0) - rank(p) * 1.5 - kid(p) * 12 - p.sex * 8;
+  if (law === 'elek') return l.sort((a, b) => vote(b) - vote(a) || a.born - b.born || a.id - b.id); const old = law === 'sen';
+  return l.sort((a, b) => +(b.id === w) - +(a.id === w) || (old ? a.sex - b.sex || kid(a) - kid(b) || a.born - b.born : rank(a) - rank(b) || a.born - b.born) || a.id - b.id);
 }
 export const kin = (s: State, a: string, b: string) => s.court.ppl.some(p => p.from && ((p.f === a && p.from === b) || (p.f === b && p.from === a)));
 
@@ -77,6 +80,11 @@ function crown(s: State, f: string, p: Person) { const c = s.court; c.king[f] = 
 function succeed(s: State, r: () => number, f: string, dead: Person, h: Person[]) {
   const old = fullName(dead); let p = h[0], end = false; if (!p) { if (!ELECT.has(f)) { end = true; s.court.ppl = s.court.ppl.filter(q => q.f !== f); } p = outsider(s, r, f); } crown(s, f, p); const child = ageOf(s, p) < 16; s.court.shaky[f] = s.year + (end || child ? 6 : 3);
   const t = `Umiera ${old}. ${end ? 'Ród wygasa. Możni wybierają nową dynastię' : ELECT.has(f) ? 'Wybór pada na nową osobę' : child ? `Tron obejmuje dziecko (${ageOf(s, p)} l.)` : 'Nowe rządy'}: ${fullName(p)}.`; if (f === s.player) { s.log.push(t); } else say(s, `${fac(f)!.name}: ${t[0].toLowerCase() + t.slice(1)}`);
+  const q = partition(s, f); if (q && f === s.player) s.log.push(q);
+}
+/** Tron zdobyty siłą. Obalony władca znika, a bez pretendenta z rodu rządy bierze nowa dynastia. */
+export function usurp(s: State, r: () => number, f: string, who: number | undefined, name: string) {
+  const k = king(s, f); let p = person(s, who); if (p && (p.f !== f || p === k)) p = undefined; if (k) { delete s.court.king[f]; die(s, r, k); } if (!p) { s.court.ppl = s.court.ppl.filter(q => q.f !== f); for (const a of s.armies) if (a.f === f && a.who !== undefined) { delete a.who; a.skill = Math.floor(r() * 3); } p = add(s, r, f, 0, s.year - 38, { name }); } crown(s, f, p); s.court.shaky[f] = s.year + 3; partition(s, f);
 }
 /** Śmierć osoby. Zdejmuje ją z drzewa, z armii i, jeśli trzeba, z tronu. */
 export function die(s: State, r: () => number, p: Person, how = '') {
