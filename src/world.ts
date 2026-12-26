@@ -1,7 +1,7 @@
 import RAW from './gen/map.json' with { type: 'json' };
 import type { Faith } from './factions.ts';
 export type Terrain = 'p' | 'h' | 'm' | 'f' | 's' | 'd' | 'w';
-export interface Province { name: string; x: number; y: number; owner: string; terrain: Terrain; faith: Faith; pop: number; fert: number; port: number; fort: number; good: string; area: number; adj: number[]; shape: number[][][] }
+export interface Province { name: string; x: number; y: number; owner: string; terrain: Terrain; faith: Faith; pop: number; fert: number; port: number; fort: number; good: string; area: number; adj: number[]; sea: [number, number][]; shape: number[][][] }
 interface MapData { w: number; h: number; provs: Province[]; wild: number[][][]; lines: { l: number; r: number; p: number[] }[]; rivers: { w: number; p: number[] }[]; deco: number[][]; seas: [string, number, number, number][]; grid: { w: number; h: number; rle: number[] } }
 export const MAP = RAW as unknown as MapData;
 export const P = MAP.provs;

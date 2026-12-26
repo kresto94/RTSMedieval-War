@@ -98,7 +98,7 @@ Sewilla|-5.5|37.6||p|sun|620|4|1|3|srebro
 Szczecin|15.3|53.6||w|pag|110|2|1|1|zboże
 Gdańsk|18.0|54.1||f|pag|90|2|1|1|bursztyn
 Truso|20.7|54.1||f|pag|110|2|1|0|bursztyn
-Kiernów|24.6|55.1||f|pag|150|2|1|1|futra
+Kiernów|24.6|55.1||f|pag|150|2|0|1|futra
 Inflanty|25.0|57.1||f|pag|110|2|1|0|futra
 Estonia|25.8|58.9||f|pag|90|2|1|0|futra|22.6,58.4
 Finlandia|23.3|61.2||f|pag|60|1|1|0|futra

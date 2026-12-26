@@ -1,7 +1,11 @@
-import { armsSvg, iconSvg } from './arms.ts';
+import { armsSvg, iconPath, iconSvg } from './arms.ts';
 import { citySprite } from './cities.ts';
 import { FACTIONS } from './factions.ts';
-import { budget, endTurn, fac, lands, newGame, people, provIncome, ranking, revive, START, type State } from './game.ts';
+import { canTac, deploy, men, TAC, TACS, TNAME, UNITS, UTS, type Tac, type UT, type Unit } from './battle.ts';
+import { BattleView, PHASE } from './battleview.ts';
+import { portrait } from './soldiers.ts';
+import * as G from './game.ts';
+import { budget, endTurn, fac, lands, newGame, people, provIncome, ranking, revive, START, type Army, type BId, type Go, type Outcome, type State } from './game.ts';
 import { countryLabels, type Label } from './labels.ts';
 import { View, type Cam } from './view.ts';
 import { FAITH, MAP, P, provAt, TERRAIN } from './world.ts';
@@ -10,7 +14,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), num = (n: number) => Math.round(n).toLocaleString('pl-PL');
 const store = { get(k: string) { try { return JSON.parse(localStorage.getItem('chor.' + k) ?? 'null'); } catch { return null; } }, set(k: string, v: unknown) { try { localStorage.setItem('chor.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 type Mode = 'state' | 'faith' | 'wealth' | 'terrain';
-let game: State = newGame('pol', 100, 1), screen: 'title' | 'pick' | 'play' = 'title', mode: Mode = 'state', pick = 'pol', years = 220, sel = -1, labels: Label[] = [], dirty = true;
+let game: State = newGame('pol', 100, 1), screen: 'title' | 'pick' | 'play' = 'title', mode: Mode = 'state', pick = 'pol', years = 220, sel = -1, labels: Label[] = [], dirty = true, army = -1, unit = -1, tab: 'info' | 'build' | 'rec' = 'info', range = new Map<number, Go>();
+let badges: { x: number; y: number; id: number }[] = [];
 const cam: Cam = { x: 2500, y: 2000, z: .3 }; let vw = 1, vh = 1, dpr = 1, fly: { x: number; y: number; z: number } | null = null, view: View;
 const gl = $<HTMLCanvasElement>('gl'), ov = $<HTMLCanvasElement>('ov'), g = ov.getContext('2d')!;
 
@@ -42,8 +47,10 @@ function overlay() {
   g.globalAlpha = .75; for (const [n, x, y, s] of MAP.seas) { const X = sx(x), Y = sy(y), f = clamp(92 * s * z, 0, 44); if (f < 13 || !on(X, Y, 200)) continue; g.font = `500 ${f}px ${FONT}`; g.letterSpacing = f * .12 + 'px'; g.fillStyle = '#cfe6e4'; g.fillText(n, X, Y); } g.globalAlpha = 1; g.letterSpacing = '0px';
   const cs = clamp(.30 + z * .62, .34, .95), showNames = z > (mode === 'state' ? .52 : .32), busy: [number, number, number, number][] = [];
   const order = P.map((_, i) => i).sort((a, b) => P[a].y - P[b].y);
+  if (screen === 'play') {  for (const [i, q] of range) { const X = sx(P[i].x), Y = sy(P[i].y); if (!on(X, Y)) continue; const r = clamp(56 * z, 13, 30); g.setLineDash(q.sea ? [5, 5] : []); for (const [c, w] of [['#241812', 7], [RCOL[q.kind], 4]] as [string, number][]) { g.beginPath(); g.ellipse(X, Y - r * .3, r, r * .8, 0, 0, 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } g.setLineDash([]); } }
   if (z > .17) for (const i of order) { const p = P[i], X = sx(p.x), Y = sy(p.y); if (!on(X, Y)) continue; const f = fac(game.owner[i]), cap = f?.capital === p.name && game.owner[i] !== ''; if (z < (mode === 'state' ? .36 : .26) && !cap) continue; const im = citySprite(p.fort, f?.color ?? '#b9ad97', cap, p.faith), w = 72 * cs * 1.2, h = 60 * cs * 1.2; g.drawImage(im, X - w / 2, Y - h * .84, w, h); busy.push([X - w * .4, Y - h * .6, X + w * .4, Y]); }
   if (showNames) { const s = clamp(11.5 + z * 7, 13, 21), hits: typeof busy = [...busy]; for (const i of [...order].sort((a, b) => (i2(b)) - (i2(a)))) { const p = P[i], X = sx(p.x), Y = sy(p.y) + s * .75; if (!on(X, Y)) continue; g.font = `700 ${s}px "Alegreya Sans",sans-serif`; const w = g.measureText(p.name).width / 2 + 2, r: [number, number, number, number] = [X - w, Y - s * .5, X + w, Y + s * .5]; if (i !== sel && hits.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] - 3 && r[3] > q[1])) continue; hits.push(r); text(p.name, X, Y, '#241812', 'rgba(250,240,214,.92)', 4); } }
+  troops(on);
   const fade = clamp((.535 - z) / .03, 0, 1);
   if (fade > 0 && mode === 'state') { const lab = labels.map(l => { let f = 100; g.font = `700 100px ${FONT}`; const k = l.text.length > 6 ? 4 : 10; g.letterSpacing = k + 'px'; const w = g.measureText(l.text).width; f = Math.min(l.len * z / w * 100, l.hgt * z); return { l, f: clamp(f, 0, 58), k }; });
     const taken: [number, number, number][] = [];
@@ -65,22 +72,22 @@ function card() {
 function hud() {
   const f = fac(game.player)!, b = budget(game, f.id);
   $('me').innerHTML = armsSvg(f.id); $('me').setAttribute('aria-label', f.name); $('year').textContent = String(game.year);
-  $('gold').innerHTML = `${iconSvg('coins')}<b>${num(game.gold[f.id])}</b><em class="${b.net < 0 ? 'neg' : ''}">${b.net < 0 ? '−' : '+'}${num(Math.abs(b.net))}</em>`; $('folk').innerHTML = `${iconSvg('village')}<b>${num(people(game, f.id))} tys.</b>`;
-  $<HTMLButtonElement>('next').disabled = game.year >= game.end;
+  $('gold').innerHTML = `${iconSvg('coins')}<b>${num(game.gold[f.id])}</b><em class="${b.net < 0 ? 'neg' : ''}">${b.net < 0 ? '−' : '+'}${num(Math.abs(b.net))}</em>`; $('folk').innerHTML = `${iconSvg('village')}<b>${num(people(game, f.id))} tys.</b>`; $('host').innerHTML = `${iconSvg('crossed-swords')}<b>${num(G.armed(game, f.id))}</b>`;
+  $<HTMLButtonElement>('next').disabled = game.year >= game.end || !!game.over;
 }
-function openPanel(html: string) { $('pbody').innerHTML = html; $('panel').hidden = false; $('toast').hidden = true; $('panel').scrollTop = 0; }
-function closePanel() { $('panel').hidden = true; if (sel >= 0) { sel = -1; view?.select(-1); dirty = true; } }
+function openPanel(html: string) { $('pbody').innerHTML = html; $('panel').hidden = false; $('toast').hidden = true; $('pbody').scrollTop = 0; }
+function closePanel() { $('panel').hidden = true; pickArmy(-1); if (sel >= 0) { sel = -1; view?.select(-1); dirty = true; } }
 function openProv(i: number) {
-  sel = i; view.select(i); dirty = true; const p = P[i], f = fac(game.owner[i]), h = game.harvest[i];
-  openPanel(`<header>${armsSvg(f?.id ?? 'none')}<div><h2>${p.name}</h2><p>${f ? `<button class="link" data-land="${f.id}">${f.name}</button>` : 'ziemia niezależna'}</p></div></header><div class="stats">${stat('village', num(game.pop[i]) + ' tys.', 'ludność')}${stat('coins', num(provIncome(game, i)), 'dochód')}${stat('white-tower', p.fort ? String(p.fort) : 'brak', 'forteca')}</div>
+  pickArmy(-1); if (sel !== i) { tab = 'info'; reveal(i); } sel = i; view.select(i); dirty = true; const p = P[i], f = fac(game.owner[i]), h = game.harvest[i];
+  openPanel(`<header>${armsSvg(f?.id ?? 'none')}<div><h2>${p.name}</h2><p>${f ? `<button class="link" data-land="${f.id}">${f.name}</button>` : 'ziemia niezależna'}</p></div></header><div class="stats">${stat('village', num(game.pop[i]) + ' tys.', 'ludność')}${stat('coins', num(provIncome(game, i)), 'dochód')}${stat('white-tower', game.fort[i] ? String(game.fort[i]) : 'brak', 'forteca')}</div>${provWar(i)}
   <dl><dt>Teren</dt><dd>${TERRAIN[p.terrain][0]}</dd><dt>Żyzność</dt><dd><span class="pips">${'<i></i>'.repeat(p.fert)}${'<i class="o"></i>'.repeat(5 - p.fert)}</span></dd><dt>Towar</dt><dd>${p.good}</dd><dt>Wiara</dt><dd>${FAITH[p.faith][0]}</dd><dt>Port</dt><dd>${p.port ? 'jest' : 'brak'}</dd><dt>Zbiory</dt><dd>${h < .82 ? 'nieurodzaj' : h > 1.2 ? 'obfite' : 'zwykłe'}</dd><dt>Sąsiedzi</dt><dd>${p.adj.length ? p.adj.map(a => `<button class="link" data-prov="${a}">${P[a].name}</button>`).join(', ') : 'tylko morze'}</dd></dl>`);
 }
 function openLand(id: string) {
-  const f = fac(id)!, l = lands(game, id), b = budget(game, id), r = ranking(game), k = r.findIndex(q => q.f.id === id) + 1; if (sel >= 0) { sel = -1; view.select(-1); }
-  openPanel(`<header>${armsSvg(id)}<div><h2>${f.name}</h2><p>${f.ruler}, ${f.title}</p></div></header><div class="stats">${stat('castle', String(l.length), 'prowincje')}${stat('village', num(people(game, id)) + ' tys.', 'ludność')}${stat('laurel-crown', k + '.', 'miejsce')}</div>
-  <dl>${f.trait ? `<dt>Cecha</dt><dd>${f.trait}</dd><dt>Cel</dt><dd>${f.goal}</dd>` : ''}<dt>Wiara</dt><dd>${FAITH[f.faith][0]}</dd><dt>Skarbiec</dt><dd>${num(game.gold[id])} grzywien</dd><dt>Dochód</dt><dd>+${num(b.income)} rocznie</dd><dt>Dwór</dt><dd>−${num(b.court)}</dd><dt>Twierdze</dt><dd>−${num(b.forts)}</dd><dt>Ziemie</dt><dd>${l.map(i => `<button class="link" data-prov="${i}">${P[i].name}</button>`).join(', ')}</dd></dl>`); dirty = true;
+  const f = fac(id)!, l = lands(game, id), b = budget(game, id), r = ranking(game), k = r.findIndex(q => q.f.id === id) + 1; pickArmy(-1); if (sel >= 0) { sel = -1; view.select(-1); }
+  openPanel(`<header>${armsSvg(id)}<div><h2>${f.name}</h2><p>${f.ruler}, ${f.title}</p></div></header><div class="stats">${stat('castle', String(l.length), 'prowincje')}${stat('village', num(people(game, id)) + ' tys.', 'ludność')}${stat('laurel-crown', k + '.', 'miejsce')}</div>${landWar(id)}
+  <dl>${f.trait ? `<dt>Cecha</dt><dd>${f.trait}</dd><dt>Cel</dt><dd>${f.goal}</dd>` : ''}<dt>Wiara</dt><dd>${FAITH[f.faith][0]}</dd><dt>Skarbiec</dt><dd>${num(game.gold[id])} grzywien</dd><dt>Dochód</dt><dd>+${num(b.income)} rocznie</dd><dt>Dwór</dt><dd>−${num(b.court)}</dd><dt>Twierdze</dt><dd>−${num(b.forts)}</dd><dt>Żołd</dt><dd>−${num(b.army)}</dd><dt>Flota</dt><dd>−${num(b.fleet)}</dd>${b.waste ? `<dt>Kradzież i hojność</dt><dd>−${num(b.waste)}</dd>` : ''}<dt>Ludzie pod bronią</dt><dd>${num(G.armed(game, id))}</dd><dt>Ziemie</dt><dd>${l.map(i => `<button class="link" data-prov="${i}">${P[i].name}</button>`).join(', ')}</dd></dl>`); dirty = true;
 }
-function openRank() { openPanel(`<header><div><h2>Potęgi świata</h2><p>Rok ${game.year}. Prestiż liczy się z ziem, ludności i dochodu.</p></div></header><ol class="rank">${ranking(game).filter(r => r.n).map(r => `<li${r.f.id === game.player ? ' class="me"' : ''}><button data-land="${r.f.id}">${armsSvg(r.f.id)}<span>${r.f.name}</span><small>${r.n} prow.</small><b>${num(r.score)}</b></button></li>`).join('')}</ol>`); }
+function openRank() { openPanel(`<header><div><h2>Potęgi świata</h2><p>Rok ${game.year}. Prestiż liczy się z ziem, ludności, dochodu i wojska.</p></div></header><ol class="rank">${ranking(game).filter(r => r.n).map(r => `<li${r.f.id === game.player ? ' class="me"' : ''}><button data-land="${r.f.id}">${armsSvg(r.f.id)}<span>${r.f.name}</span><small>${r.n} prow.</small><b>${num(r.score)}</b></button></li>`).join('')}</ol>`); }
 function openMenu() {
   const slots = [1, 2, 3, 4, 5].map(n => [n, revive(store.get('slot' + n))] as const);
   openPanel(`<header><div><h2>Kronika</h2><p>Gra zapisuje się sama po każdej turze.</p></div></header><div class="slots">${slots.map(([n, s]) => `<div>${s ? armsSvg(s.player) : armsSvg('none')}<span>${s ? `<b>${fac(s.player)!.name}</b> rok ${s.year}` : 'Puste miejsce'}</span><button data-save="${n}">Zapisz</button>${s ? `<button data-load="${n}">Wczytaj</button>` : ''}</div>`).join('')}</div><div class="row"><button data-act="title">Ekran tytułowy</button></div><p class="fine">Mapa: Natural Earth. Figury herbów i ikony: Game-icons.net, licencja CC BY 3.0. Kroje: Grenze Gotisch i Alegreya Sans, licencja OFL.</p>`);
@@ -89,21 +96,134 @@ let toastT = 0;
 function toast(s: string) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = window.setTimeout(() => $('toast').hidden = true, 3800); }
 function play(s: State) { game = s; show('play'); recolor(); hud(); flyTo(game.player); }
 function next() {
-  if (game.year >= game.end) return; game = endTurn(game); const ok = store.set('auto', game); recolor(); hud();
+  if (game.over) { openPanel(`<header>${armsSvg(game.player)}<div><h2>${game.over === 'lost' ? 'Koniec rodu' : 'Hegemon'}</h2><p>${game.over === 'lost' ? 'Straciłeś ostatnią ziemię.' : 'Masz 35 prowincji i stolice dwóch rywali.'}</p></div></header>`); hud(); return; }
+  if (game.year >= game.end || game.over) return; pickArmy(-1); game = endTurn(game); const ok = store.set('auto', game); recolor(); hud();
   if (sel >= 0) openProv(sel);
   toast(game.year >= game.end ? `Rok ${game.year}. Koniec kampanii. Twoje miejsce: ${ranking(game).findIndex(r => r.f.id === game.player) + 1}.` : !ok ? 'Nie udało się zapisać gry w pamięci telefonu.' : game.log.join(' ') || `Rok ${game.year} minął spokojnie.`);
-  if (game.year >= game.end) openRank();
+  if (game.over) { openPanel(`<header>${armsSvg(game.player)}<div><h2>${game.over === 'lost' ? 'Koniec rodu' : 'Hegemon'}</h2><p>${game.over === 'lost' ? `${fac(game.player)!.name} traci ostatnią ziemię w ${game.year} r.` : `Masz ${lands(game, game.player).length} prowincji i stolice dwóch rywali. Wygrywasz w ${game.year} r.`}</p></div></header>`); return; }
+  if (game.year >= game.end) openRank(); else if (sel < 0 && (game.log.length > 1 || game.rep.some(r => r.f.includes(game.player)))) yearReport();
 }
+
+// ---------- armie na mapie ----------
+const ARM_IMG = new Map<string, HTMLImageElement>();
+const armsImg = (id: string) => { let m = ARM_IMG.get(id); if (!m) { m = new Image(); m.onload = () => dirty = true; m.src = 'data:image/svg+xml,' + encodeURIComponent(armsSvg(id, 'width="100" height="121"')); ARM_IMG.set(id, m); } return m; };
+const G_at = (id: number) => game.armies.find(a => a.id === id)?.at ?? -1;
+const mineArmy = () => game.armies.find(a => a.id === army && a.f === game.player);
+function pickArmy(id: number) { if (army === id) return; army = id; unit = -1; const a = mineArmy(); range = a ? G.reach(game, a) : new Map(); dirty = true; }
+const RCOL: Record<Go['kind'], string> = { move: '#ffd45e', fight: '#e2502f', siege: '#ff9a3c', war: '#fff4e0' };
+function troops(on: (x: number, y: number, m?: number) => boolean) {
+  badges = []; if (screen !== 'play') return; const z = cam.z, k = clamp(.55 + z * .8, .62, 1.05);
+  const by = new Map<number, Army[]>(); for (const a of game.armies) if (z > .3 || a.f === game.player || a.siege !== null) by.set(a.at, [...by.get(a.at) ?? [], a]);
+  for (const [i, l] of by) l.forEach((a, n) => {
+    const X = sx(P[i].x) + (30 + n * 34) * k, Y = sy(P[i].y) - 26 * k; if (!on(X, Y)) return; const w = 26 * k, h = w * 1.21, s = Math.round(men(a.units) / 100) / 10; badges.push({ x: X, y: Y + 4, id: a.id });
+    g.strokeStyle = '#241812'; g.lineWidth = 3; g.beginPath(); g.moveTo(X, Y - h * .7); g.lineTo(X, Y + h * .85); g.stroke(); if (a.id === army) { g.fillStyle = '#ffd45e'; g.beginPath(); g.arc(X, Y, w * .86, 0, 7); g.fill(); g.lineWidth = 2; g.stroke(); }
+    const im = armsImg(a.f); if (im.complete && im.naturalWidth) g.drawImage(im, X - w / 2, Y - h / 2, w, h); const t = s.toLocaleString('pl-PL', { minimumFractionDigits: 1 }), f = Math.max(12, 13 * k); g.font = `700 ${f}px "Alegreya Sans",sans-serif`; const W = g.measureText(t).width / 2 + 5; g.fillStyle = a.f === game.player && a.mp > 0 ? '#ffd45e' : '#fff4e0'; g.fillRect(X - W, Y + h * .45, W * 2, f + 3); g.lineWidth = 1.6; g.strokeRect(X - W, Y + h * .45, W * 2, f + 3); g.fillStyle = '#241812'; g.fillText(t, X, Y + h * .45 + f / 2 + 2);
+    if (a.siege !== null) { const p = new Path2D(iconPath('primitive-torch')), S = 24 * k; g.save(); g.translate(sx(P[i].x) - 34 * k, sy(P[i].y) - 38 * k); g.scale(S / 512, S / 512); g.lineWidth = 70; g.strokeStyle = '#241812'; g.stroke(p); g.fillStyle = '#ff9a3c'; g.fill(p); g.restore(); }
+  });
+}
+
+// ---------- panele wojny i budowy ----------
+const pips = (n: number, m: number) => `<span class="pips">${'<i></i>'.repeat(n)}${'<i class="o"></i>'.repeat(m - n)}</span>`;
+const count = (u: Unit[]) => UTS.map(t => [t, men(u.filter(q => q.t === t))] as const).filter(q => q[1]);
+const plural = (n: number, a: string, b: string, c: string) => n === 1 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
+const BIC: Record<BId, Parameters<typeof iconSvg>[0]> = { folw: 'windmill', targ: 'shop', port: 'anchor', kop: 'mine-wagon', kosz: 'barracks', luk: 'archery-target', staj: 'horseshoe', mach: 'trebuchet', swia: 'church', kanc: 'scroll-quill', mury: 'stone-wall' };
+function provWar(i: number) {
+  const o = game.owner[i], own = o === game.player && !!o, here = game.armies.filter(a => a.at === i), bes = G.besieger(game, i);
+  const list = here.map(a => `<button class="arow" data-army="${a.id}">${armsSvg(a.f)}<span>${a.f === game.player ? 'Twoja armia' : 'Armia: ' + fac(a.f)!.name}${a.siege !== null ? ', oblega' : ''}</span><b>${num(men(a.units))}</b></button>`).join('');
+  const why = own ? G.unrestWhy(game, i).map(([n, v]) => `${n} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ') : '';
+  let h = list + (own ? `<div class="seg tabs"><button data-tab="info" aria-pressed="${tab === 'info'}">Przegląd</button><button data-tab="build" aria-pressed="${tab === 'build'}">Budowa</button><button data-tab="rec" aria-pressed="${tab === 'rec'}">Zaciąg</button></div>` : '');
+  if (own && tab === 'build') { const q = game.bq[i], used = Object.keys(game.bld[i]).length; h += `<p class="note">${q ? `W budowie: ${G.BUILD[q.b].name.toLowerCase()}, gotowe za ${q.left} ${plural(q.left, 'rok', 'lata', 'lat')}.` : `Zajęte miejsca: ${used} z ${G.slots(i)}. Mury nie zajmują miejsca.`}</p><div class="blist">${G.BIDS.filter(b => !['brak dostępu do morza', 'brak złóż'].includes(G.buildBlock({ ...game, bq: P.map(() => null) }, i, b))).map(b => { const bl = G.buildBlock(game, i, b), L = G.lvl(game, i, b); return `<button data-build="${b}"${bl ? ' disabled' : ''}>${iconSvg(BIC[b])}<span><b>${G.BUILD[b].name}</b>${pips(L, b === 'mury' ? 5 : 3)}<small>${bl && bl !== 'trwa inna budowa' ? bl[0].toUpperCase() + bl.slice(1) + '. ' : ''}${G.BUILD[b].hint}</small></span><em>${G.buildCost(game, i, b)}</em></button>`; }).join('')}</div>`; }
+  if (own && tab === 'rec') { const n = G.recruiting(game, i); h += `<p class="note">Zaciąg w tym roku: ${n} z ${G.recruitCap(game, i)}. Oddziały po 250 ludzi staną do służby za rok.</p><div class="blist">${UTS.map(t => { const bl = G.recruitBlock(game, i, t), q = game.rq.filter(r => r.p === i && r.t === t).length; return `<div class="ur"><button data-rec="${t}"${bl ? ' disabled' : ''}><img src="${portrait(t, fac(o)!.color)}" alt=""><span><b>${UNITS[t].name}</b><small>${bl && bl !== 'limit zaciągu na ten rok' ? bl[0].toUpperCase() + bl.slice(1) + '.' : UNITS[t].hint} Żołd ${UNITS[t].up}.</small></span><em>${G.unitCost(o, t)}</em></button>${q ? `<button class="un" data-unrec="${t}" aria-label="Cofnij zaciąg: ${UNITS[t].name}">${q} ✕</button>` : ''}</div>`; }).join('')}</div>`; }
+  return h + `<dl class="war"><dt>Załoga</dt><dd>${num(game.gar[i])}</dd>${bes ? `<dt>Oblężenie</dt><dd>${fac(bes.f)!.name}, ${Math.round(Math.min(1, bes.siege!) * 100)}%</dd>` : ''}${o ? `<dt>Niepokój</dt><dd>${game.unrest[i]} na 100${why ? `<small>${why}</small>` : ''}</dd>` : ''}</dl>`;
+}
+function landWar(id: string) {
+  if (id === game.player) { const c = G.shipCost(id), mx = G.shipMax(game, id), en = G.enemies(game, id); return `<div class="seg tabs" role="group" aria-label="Podatek">${G.TAX.map((t, i) => `<button data-tax="${i}" aria-pressed="${game.tax[id] === i}">${t.name} podatek</button>`).join('')}</div>${mx ? `<div class="row ships">${iconSvg('drakkar')}<span>Statki: <b>${game.ships[id]}</b> z ${mx}</span><button data-act="ship"${game.ships[id] >= mx || game.gold[id] < c ? ' disabled' : ''}>Buduj za ${c}</button></div>` : ''}${en.length ? `<p class="note">Wojna: ${en.map(e => `<button class="link" data-land="${e}">${fac(e)!.name}</button>`).join(', ')}.</p>` : ''}`; }
+  const w = G.atWar(game, game.player, id), t = w ? G.peaceBlock(game, game.player, id) : G.warBlock(game, game.player, id), a = Math.round(G.might(game, id) / Math.max(1, G.might(game, game.player)) * 100);
+  return `<p class="note">Siła wojsk: ${a}% Twojej.${w ? ` Wojna od ${game.wars[[game.player, id].sort().join('|')]} r.` : ''}${t ? ` ${t[0].toUpperCase() + t.slice(1)}.` : ''}</p><div class="row">${w ? `<button data-peace="${id}"${t ? ' disabled' : ''}>Zawrzyj pokój</button>` : `<button data-war="${id}"${t ? ' disabled' : ''}>Wypowiedz wojnę</button>`}</div>`;
+}
+/** Przesuwa mapę, gdy panel zasłania wskazane miejsce. */
+function reveal(i: number) { const X = sx(P[i].x), Y = sy(P[i].y), right = wide() ? vw - 400 : vw - 30, low = wide() ? vh - 90 : vh * .38; if (X > 40 && X < right && Y > 90 && Y < low && !fly) return; const z = Math.max(cam.z, .42); fly = { x: P[i].x + (wide() ? 190 / z : 0), y: P[i].y + (wide() ? 0 : vh * .25 / z), z }; }
+const SEC = ['Lewe skrzydło', 'Środek', 'Prawe skrzydło', 'Odwód'];
+function openArmy(id: number) {
+  const a = game.armies.find(q => q.id === id); if (!a) { closePanel(); return; } if (sel >= 0) { sel = -1; view.select(-1); } if (army !== id) { pickArmy(id); reveal(a.at); }
+  const f = fac(a.f)!, mine = a.f === game.player, n = men(a.units), sup = G.supply(game, a.at, a.f), my = mineArmyNear(a), sc = mine ? 2 : my ? G.scouting(my, a) : 0;
+  const head = `<header>${armsSvg(a.f)}<div><h2>${a.name}</h2><p>${mine ? 'Twój dowódca' : f.name}, <button class="link" data-prov="${a.at}">${P[a.at].name}</button></p></div></header><div class="stats">${stat('crossed-swords', num(n), 'ludzi')}${stat('laurel-crown', a.skill + ' z 5', 'dowodzenie')}${stat('coins', num(G.unitUp(a.units)), 'żołd')}</div>`;
+  if (!mine) { openPanel(head + (sc ? `<dl>${count(a.units).map(([t, m]) => `<dt>${UNITS[t].name}</dt><dd>${num(m)}</dd>`).join('')}</dl>` : '<p class="note">Skład nieznany. Lekka jazda w pobliżu go rozpozna.</p>')); return; }
+  const kinds = new Set([...range.values()].map(q => q.kind)), hint = a.siege !== null ? `Oblężenie: ${Math.round(Math.min(1, a.siege) * 100)}%, co rok +${Math.round(G.siegeRate(game, a) * 100)}%.${a.siege ? '' : ' Szturm możliwy za rok.'}` : range.size ? `Dotknij prowincji w kółku, by wydać rozkaz.` : 'Ta armia skończyła marsz w tym roku.';
+  const key = [...kinds].map(k => `<span><i style="background:${RCOL[k]}"></i>${{ move: 'marsz', fight: 'bitwa', siege: 'oblężenie', war: 'wymaga wojny' }[k]}</span>`).join('');
+  openPanel(`${head}<p class="note">${hint}${n > sup ? ` <b>Głód:</b> ta ziemia wyżywi ${num(sup)}.` : ''}</p>${key ? `<div class="key">${key}</div>` : ''}${a.siege && a.mp >= 0 ? `<div class="row"><button class="big" data-act="assault">Szturmuj mury</button></div>` : ''}
+  <div class="secs">${SEC.map((s, i) => `<div><small>${s}</small><div>${a.units.map((u, j) => u.s === i ? `<button data-unit="${j}" aria-pressed="${j === unit}" aria-label="${UNITS[u.t].name}, ${u.n} ludzi"><img src="${portrait(u.t, f.color)}" alt=""><b>${u.n}</b></button>` : '').join('') || '<em>pusto</em>'}</div></div>`).join('')}</div>
+  ${unit >= 0 && a.units[unit] ? `<div class="umenu"><p><b>${UNITS[a.units[unit].t].name}.</b> ${UNITS[a.units[unit].t].hint} Doświadczenie ${a.units[unit].x.toFixed(1).replace('.', ',')} z 3.</p><div class="row">${SEC.map((s, i) => i === a.units[unit].s ? '' : `<button data-sec="${i}">${s}</button>`).join('')}<button data-act="disband">Rozpuść</button></div></div>` : ''}
+  <h3>Taktyka</h3>${tactics(a)}<div class="row"><button data-act="split"${a.units.length < 2 || a.siege !== null ? ' disabled' : ''}>Podziel armię</button>${a.set ? '<button data-act="auto">Szyk domyślny</button>' : ''}</div>`); dirty = true;
+}
+const tactics = (a: Army) => `<div class="tacs">${TAC.map(t => { const ok = canTac(a.units, t); return `<button data-tac="${t}" aria-pressed="${a.tac === t}"${ok ? '' : ' disabled'}>${TACS[t].name}${ok ? '' : `<small>${TACS[t].need}</small>`}</button>`; }).join('')}</div><p class="note">${TACS[a.tac].hint}</p>`;
+const mineArmyNear = (foe: Army) => game.armies.filter(a => a.f === game.player && (a.at === foe.at || P[foe.at].adj.includes(a.at))).sort((x, y) => G.scouting(y, foe) - G.scouting(x, foe))[0];
+function refresh() { recolor(); hud(); const a = mineArmy(); range = a ? G.reach(game, a) : new Map(); if (a) openArmy(a.id); else if (sel >= 0) openProv(sel); store.set('auto', game); dirty = true; }
+/** Rozkaz dla armii: marsz, oblężenie, bitwa albo pytanie o wojnę. */
+function order(a: Army, i: number) {
+  const q = range.get(i)!; if (q.kind === 'war') { const o = game.owner[i], b = G.warBlock(game, a.f, o); openPanel(`<header>${armsSvg(o)}<div><h2>${P[i].name}</h2><p>To ziemia państwa ${fac(o)!.name}. Wejście wymaga wojny.</p></div></header>${b ? `<p class="note">Trwa ${b}.</p>` : `<div class="row"><button class="big" data-war="${o}">Wypowiedz wojnę</button></div>`}<div class="row"><button data-army="${a.id}">Wróć do armii</button></div>`); return; }
+  if (q.kind === 'fight') { const foe = G.foesAt(game, a.f, i).sort((x, y) => G.power(y.units) - G.power(x.units))[0]; preBattle(a, foe, i); return; }
+  const o = G.march(game, a, i); toast(o.msg ?? (q.kind === 'siege' ? `${P[i].name}: oblężenie. Poddadzą się za ok. ${Math.max(1, Math.ceil(1 / G.siegeRate(game, a)))} ${plural(Math.max(1, Math.ceil(1 / G.siegeRate(game, a))), 'rok', 'lata', 'lat')}.` : `${a.name} staje w prowincji ${P[i].name}.`)); if (!game.armies.includes(a)) pickArmy(game.armies.find(x => x.f === game.player && x.at === i)?.id ?? -1); refresh(); if (o.msg || q.kind === 'siege') $('toast').hidden = false;
+}
+
+// ---------- bitwa ----------
+let pend: { a: Army; foe: Army | null; at: number } | null = null, bv: BattleView | null = null;
+const army2 = (f: string, u: Unit[], name: string, sk: number, know: boolean, extra: string) => `<div class="host">${f ? armsSvg(f) : armsSvg('none')}<h3>${name}</h3><b class="n">${num(men(u))}</b><small>Dowodzenie ${sk} z 5</small>${know ? `<ul>${count(u).map(([t, m]) => `<li><img src="${portrait(t, fac(f)?.color ?? '#b9ad97')}" alt=""><span>${UNITS[t].name}</span><b>${num(m)}</b></li>`).join('')}</ul>` : '<p>Skład nieznany. Weź lekką jazdę na rozpoznanie.</p>'}<p>${extra}</p></div>`;
+function preBattle(a: Army, foe: Army | null, at: number) {
+  pend = { a, foe, at }; const o = game.owner[at], sea = range.get(at)?.sea !== undefined, ch = Math.round(G.chance(game, a, foe, at, sea, 160) * 100), sc = foe ? G.scouting(a, foe) : 2, g2 = foe ? foe.units : G.garrison(game, at), w = foe ? 0 : G.wallsNow(game, a);
+  $('bbody').innerHTML = `<h2>${foe ? 'Bitwa' : 'Szturm'}: ${P[at].name}</h2><p class="sub">Teren: ${TNAME[P[at].terrain]}.${sea ? a.f === 'nor' ? ' Desant bez kary.' : ' Desant osłabia atak o 15%.' : ''}${foe ? '' : ` Mury: ${w.toFixed(1).replace('.', ',')} z ${game.fort[at]}.`}</p><div class="vs">${army2(a.f, a.units, a.name, a.skill, true, `Taktyka: ${TACS[a.tac].name}`)}<div class="odds"><b>${ch > 95 ? '&gt;95' : ch < 5 ? '&lt;5' : ch}%</b><small>szans na zwycięstwo</small></div>${army2(foe ? foe.f : o, g2, foe ? foe.name : 'Załoga', foe ? foe.skill : 1, sc > 0, sc === 2 ? `Taktyka: ${TACS[foe ? foe.tac : 'mur'].name}` : 'Taktyka nieznana')}</div>${tactics(a)}<div class="row"><button class="big" data-act="fight">${foe ? 'Do ataku' : 'Szturmuj'}</button><button data-act="nofight">Odstąp</button></div>`; $('battle').hidden = false; $('battle').scrollTop = 0; $('toast').hidden = true;
+}
+function runBattle() {
+  const { a, foe, at } = pend!, o: Outcome = foe ? G.march(game, a, at) : G.assault(game, a); pend = null; if (!o.r) { $('battle').hidden = true; toast(o.msg ?? ''); refresh(); return; }
+  const r = o.r, sd = o.sides!, col = (f: string) => fac(f)?.color ?? '#b9ad97', nm = (f: string) => fac(f)?.name ?? 'Niezależni'; store.set('auto', game);
+  $('bbody').innerHTML = `<div class="btop">${armsSvg(sd[0].f)}<div><b id="m0"></b><small>${nm(sd[0].f)}</small></div><h2 id="phase"></h2><div class="rt"><b id="m1"></b><small>${nm(sd[1].f)}</small></div>${armsSvg(sd[1].f || 'none')}</div><canvas id="field" role="img" aria-label="Przebieg bitwy"></canvas><p id="bev"></p><div id="bend"><div class="row"><button data-act="fast">Szybciej</button><button data-act="skip">Pokaż wynik</button></div></div>`;
+  const cv = $<HTMLCanvasElement>('field'), b = cv.getBoundingClientRect(); cv.width = Math.round(b.width * dpr); cv.height = Math.round(b.height * dpr); const lost = [0, 0];
+  bv = new BattleView(cv, r, [sd[0], sd[1]], [col(sd[0].f), col(sd[1].f) === col(sd[0].f) ? '#b9ad97' : col(sd[1].f)], P[at].terrain, !!o.assault, (i, last) => {
+    const f = r.frames[i]; lost[0] += f.lost[0]; lost[1] += f.lost[1]; $('phase').textContent = PHASE[f.phase]; for (const s of [0, 1]) $('m' + s).textContent = num(r.start[s] - lost[s]);
+    $('bev').textContent = f.ev.map(e => { const s = +e[0], t = e.slice(2); return `${nm(sd[s].f)}: ${t}.`; }).join(' ') || (f.phase === 'start' ? '' : `Straty: ${num(f.lost[0])} i ${num(f.lost[1])}.`);
+    if (last) { const me = sd[0].f === game.player ? 0 : 1, win = r.win === me; $('bend').innerHTML = `<h2 class="${win ? 'won' : 'lose'}">${win ? 'Zwycięstwo' : 'Porażka'}</h2>${o.taken ? `<p><b>${P[at].name} jest w Twoich rękach.</b></p>` : ''}<p>Straty: ${nm(sd[0].f)} ${num(r.lost[0])}, ${nm(sd[1].f)} ${num(r.lost[1])}.</p><h3>Dlaczego?</h3><ol>${r.why.map(w => `<li>${w}</li>`).join('')}</ol><div class="row"><button class="big" data-act="endbattle">Wróć na mapę</button></div>`; $('bend').scrollIntoView({ block: 'nearest' }); }
+  }); bv.run(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) bv.skip();
+}
+function yearReport() {
+  openPanel(`<header>${armsSvg(game.player)}<div><h2>Rok ${game.year}</h2><p>Co się wydarzyło</p></div></header>${game.log.map(l => `<p class="note">${l}</p>`).join('')}${game.rep.filter(r => r.f.includes(game.player)).map(r => { const me = r.f[0] === game.player ? 0 : 1, w = r.win === me, foe = fac(r.f[1 - me])?.name ?? 'Niezależni'; return `<div class="rep"><h3>${{ pole: 'Bitwa', szturm: 'Szturm', morze: 'Starcie na morzu' }[r.kind]}: <button class="link" data-prov="${r.at}">${P[r.at].name}</button></h3><p><b class="${w ? 'won' : 'lose'}">${w ? 'Zwycięstwo' : 'Porażka'}.</b> Przeciwnik: ${foe}. Twoje straty: ${num(r.lost[me])}${r.kind === 'morze' ? plural(r.lost[me], ' statek', ' statki', ' statków') : ''}, wroga: ${num(r.lost[1 - me])}.</p><ol>${r.why.map(q => `<li>${q}</li>`).join('')}</ol></div>`; }).join('')}`);
+}
+function warClick(d: DOMStringMap): boolean {
+  const a = mineArmy();
+  if (d.army) { openArmy(+d.army); return true; }
+  if (d.tab) { tab = d.tab as typeof tab; const t = $('pbody').scrollTop; openProv(sel); $('pbody').scrollTop = t; return true; }
+  if (d.build) { G.startBuild(game, sel, d.build as BId); keep(); return true; }
+  if (d.rec) { G.recruit(game, sel, d.rec as UT); keep(); return true; } if (d.unrec) { G.unrecruit(game, sel, d.unrec as UT); keep(); return true; }
+  if (d.tax) { game.tax[game.player] = +d.tax; recolor(); hud(); openLand(game.player); store.set('auto', game); return true; }
+  if (d.war) { if (G.declare(game, game.player, d.war)) toastAfter(`Wojna: ${fac(d.war)!.name}.`, () => { if (a) refresh(); else { recolor(); openLand(d.war!); } }); return true; }
+  if (d.peace) { if (G.peace(game, game.player, d.peace)) toastAfter(`Pokój: ${fac(d.peace)!.name}. Rozejm na 5 lat.`, () => { recolor(); openLand(d.peace!); }); return true; }
+  if (d.tac && (pend?.a ?? a)) { const q = pend?.a ?? a!; q.tac = d.tac as Tac; if (pend) preBattle(pend.a, pend.foe, pend.at); else keep(); return true; }
+  if (d.unit && a) { unit = unit === +d.unit ? -1 : +d.unit; keep(); return true; }
+  if (d.sec && a && a.units[unit]) { a.units[unit].s = +d.sec; a.set = true; if (!canTac(a.units, a.tac)) a.tac = TAC.find(t => canTac(a.units, t)) ?? 'mur'; keep(); return true; }
+  switch (d.act) {
+    case 'ship': G.buyShip(game, game.player); hud(); openLand(game.player); store.set('auto', game); return true;
+    case 'split': if (a) { G.split(game, a); unit = -1; refresh(); } return true;
+    case 'auto': if (a) { a.units = deploy(a.units); a.set = false; if (!canTac(a.units, a.tac)) a.tac = TAC.find(t => canTac(a.units, t)) ?? 'mur'; unit = -1; keep(); } return true;
+    case 'disband': if (a && a.units[unit]) { if (a.units.length === 1) { toast('Ostatniego oddziału nie można rozpuścić.'); return true; } a.units.splice(unit, 1); unit = -1; if (!canTac(a.units, a.tac)) a.tac = TAC.find(t => canTac(a.units, t)) ?? 'mur'; keep(); } return true;
+    case 'assault': if (a) preBattle(a, null, a.at); return true;
+    case 'fight': runBattle(); return true; case 'nofight': pend = null; $('battle').hidden = true; if (a) openArmy(a.id); return true;
+    case 'fast': if (bv) bv.speed = bv.speed === 1 ? 3 : 1; return true; case 'skip': bv?.skip(); return true;
+    case 'endbattle': bv?.stop(); bv = null; $('battle').hidden = true; if (!mineArmy()) { pickArmy(-1); $('panel').hidden = true; } refresh(); if (game.over) next(); return true;
+  } return false;
+}
+function keep() { const t = $('pbody').scrollTop; refresh(); $('pbody').scrollTop = t; }
+function toastAfter(s: string, f: () => void) { f(); hud(); store.set('auto', game); toast(s); }
+
 
 document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
   if (d.f) { pick = d.f; card(); flyTo(pick); }
   if (d.mode) { mode = d.mode as Mode; recolor(); }
   if (d.years) { years = +d.years; for (const q of document.querySelectorAll<HTMLElement>('[data-years]')) q.setAttribute('aria-pressed', String(q === b)); }
-  if (d.prov) { openProv(+d.prov); fly = { x: P[+d.prov].x, y: P[+d.prov].y, z: Math.max(cam.z, .5) }; }
+  if (d.prov) openProv(+d.prov);
   if (d.land) { openLand(d.land); flyTo(d.land); }
   if (d.save) { toast(store.set('slot' + d.save, game) ? 'Gra zapisana.' : 'Nie udało się zapisać gry.'); openMenu(); }
   if (d.load) { const s = revive(store.get('slot' + d.load)); if (s) play(s); else toast('Ten zapis jest uszkodzony.'); }
+  if (warClick(d)) return;
   if (d.act === 'title') { game = newGame(pick, years, 1); show('title'); recolor(); flyTo('hre', minZ() * 1.5); }
 });
 $('new').onclick = () => { game = newGame(pick, years, 1); mode = 'state'; show('pick'); recolor(); chooser(); flyTo(pick); };
@@ -128,12 +248,14 @@ const up = (e: PointerEvent) => {
 };
 ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
 function tap(x: number, y: number) {
+  if (screen === 'play') { const b = badges.find(q => Math.abs(q.x - x) < 24 && Math.abs(q.y - y) < 24); if (b && !(army >= 0 && range.has(G_at(b.id)))) { openArmy(b.id); return; } }
   let i = provAt(wx(x), wy(y)); if (cam.z > .24) { let b = 26; P.forEach((p, q) => { const d = Math.hypot(sx(p.x) - x, sy(p.y) - 10 - y); if (d < b) { b = d; i = q; } }); }
   if (screen === 'pick') { const f = fac(game.owner[i] ?? ''); if (f?.hard) { pick = f.id; card(); flyTo(pick); } else if (f) toast(`${f.name}: tym państwem steruje komputer.`); return; }
+  const a = mineArmy(); if (a && i < P.length && range.has(i)) { order(a, i); return; }
   if (i < P.length) openProv(i); else closePanel();
 }
 ov.addEventListener('wheel', e => { if (screen === 'title') return; e.preventDefault(); fly = null; zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0014)); }, { passive: false });
-addEventListener('keydown', e => { if (screen !== 'play') return; if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) next(); });
+addEventListener('keydown', e => { if (screen !== 'play') return; if (!$('battle').hidden) return; if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) next(); });
 
 // ---------- pętla ----------
 let last = performance.now();
@@ -146,5 +268,5 @@ function frame(now: number) {
 try {
   view = new View(gl, () => dirty = true); resize(); addEventListener('resize', resize); show('title'); recolor();
   cam.z = minZ() * 1.5; cam.x = 2500 - (wide() ? vw * .2 / cam.z : 0); cam.y = 1750 + (wide() ? 0 : vh * .2 / cam.z); clampCam(); document.fonts.ready.then(() => dirty = true); requestAnimationFrame(frame);
-  Object.assign(window, { __g: { cam, tap, sx, sy, get game() { return game; }, set game(s) { play(s); }, redraw: () => { fly = null; clampCam(); }, bench: () => { const t = performance.now(); for (let i = 0; i < 60; i++) { view.draw(cam, vw, vh); overlay(); } return (performance.now() - t) / 60; } } });
+  Object.assign(window, { __g: { cam, tap, sx, sy, get game() { return game; }, set game(s) { play(s); }, openArmy, openProv, order, G, redraw: () => { fly = null; clampCam(); }, bench: () => { const t = performance.now(); for (let i = 0; i < 60; i++) { view.draw(cam, vw, vh); overlay(); } return (performance.now() - t) / 60; } } });
 } catch (e) { $('fail').hidden = false; $('title').hidden = true; console.error(e); }
