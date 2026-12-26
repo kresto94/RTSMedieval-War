@@ -1,8 +1,10 @@
 // Mózg państw: cele, wojsko, umowy, koalicje. Gra według tych samych reguł co gracz.
-import { men, UNITS, type UT } from './battle.ts';
+import { bt, men, UNITS, type UT } from './battle.ts';
 import * as X from './diplo.ts';
+import { eliteOf } from './elite.ts';
+import { nerve, unite } from './people.ts';
 import { FACTIONS } from './factions.ts';
-import { assault, atWar, besieger, budget, buildBlock, buildCost, buyShip, chance, culture, dist, enemies, fac, foesAt, isCapital, lands, march, might, PATTERN, power, reach, recruit, recruitBlock, roll, SEA_RANGE, shipMax, siegeRate, split, startBuild, supply, type Army, type BId, type State } from './game.ts';
+import { assault, atWar, besieger, budget, buildBlock, buildCost, buyShip, chance, culture, dist, enemies, fac, foesAt, isCapital, lands, march, might, PATTERN, power, reach, recruit, recruitBlock, roll, SEA_RANGE, shipMax, siegeRate, split, startBuild, startUp, upCost, supply, type Army, type BId, type State } from './game.ts';
 import { P } from './world.ts';
 /** Śmiałość wobec gracza zależnie od poziomu: łatwy, zwykły, trudny, legenda. */
 const NERVE = [.6, 1, 1.2, 1.3];
@@ -14,7 +16,7 @@ function chooseAim(s: State, f: string, r: () => number) {
   const l = lands(s, f), foes = enemies(s, f), my = X.strength(s, f), cand = new Set<number>(), fleet = shipMax(s, f) >= 3; for (const i of l) { for (const n of P[i].adj) if (s.owner[n] !== f) cand.add(n); if (fleet && P[i].port) for (const [n, km] of P[i].sea) if (km <= 700 && s.owner[n] !== f) cand.add(n); }
   let best = -1, top = 12; for (const i of cand) {
     const o = s.owner[i]; if (o && X.access(s, f, o)) continue; if (foes.length && !foes.includes(o) && o) continue; let w = wish(s, f, i) + r() * 10 - (P[i].adj.some(n => s.owner[n] === f) ? 0 : 8);
-    if (o && !foes.includes(o)) { if (X.warStop(s, f, o)) continue; const c = X.casus(s, f, o), op = X.opinion(s, f, o), k = my / X.bloc(s, o, f) * (o === s.player ? NERVE[s.dip.hard] : 1); if (o === 'pap' && fac(f)!.faith === 'cat' && r() < .85) continue; if (op > 30 || k < (c ? 1.05 : 1.45)) continue; w += Math.min(14, (k - 1) * 12) - op * .15 - (c ? 0 : 12) - s.dip.aggr[f] * .5; }
+    if (o && !foes.includes(o)) { if (X.warStop(s, f, o)) continue; const c = X.casus(s, f, o), op = X.opinion(s, f, o), k = my / X.bloc(s, o, f) * nerve(s, f, c, fac(o)!.faith === fac(f)!.faith) * (o === s.player ? NERVE[s.dip.hard] : 1); if (o === 'pap' && fac(f)!.faith === 'cat' && r() < .85) continue; if (op > 30 || k < (c ? 1.05 : 1.45)) continue; w += Math.min(14, (k - 1) * 12) - op * .15 - (c ? 0 : 12) - s.dip.aggr[f] * .5; }
     if (!o) { if (my < s.gar[i] / 250 * 9 + s.fort[i] * 10) continue; w -= s.dip.aggr[f] * .25; } if (l.length >= 12) w -= (l.length - 11) * 4; if (besieger(s, i)) w -= 20; if (w > top) { top = w; best = i; }
   } return best;
 }
@@ -23,9 +25,10 @@ function chooseAim(s: State, f: string, r: () => number) {
 function economy(s: State, f: string, r: () => number) {
   const l = lands(s, f), foes = enemies(s, f), aim = s.dip.aim[f], b = budget(s, f), base = b.net + b.army, calm = !foes.length, riot = l.filter(i => s.unrest[i] > 28); if (f !== s.player) s.tax[f] = riot.length > l.length / 3 ? 0 : s.gold[f] < 100 && riot.length === 0 ? 2 : 1;
   if (calm && s.gold[f] > (aim ? 550 : 380) && r() < Math.min(.9, .35 + s.gold[f] / 5000)) { const i = riot.length && r() < .6 ? riot[Math.floor(r() * riot.length)] : l[Math.floor(r() * l.length)], o: BId[] = s.unrest[i] > 28 ? ['swia'] : l.length > 9 ? ['kanc', 'folw', 'targ', 'kop', 'swia', 'mury'] : isCapital(s, i) ? ['folw', 'targ', 'kosz', 'mach', 'mury', 'port', 'staj', 'luk'] : ['folw', 'targ', 'kop', 'port', 'swia', 'kosz', 'mury', 'staj'], c = o.filter(q => !buildBlock(s, i, q) && buildCost(s, i, q) < s.gold[f] - 220 && !(q === 'mury' && s.fort[i] > 2)); if (c.length) startBuild(s, i, c[Math.floor(r() * Math.min(4, c.length))]); }
+  if (calm && !s.work[f] && (s.up[f] ?? []).length < 3 && s.gold[f] > upCost(s, f) + 260 && r() < .25) { const c = [0, 1, 2].filter(i => !s.up[f].includes(i)); startUp(s, f, c[Math.floor(r() * c.length)]); }
   if (aim && s.owner[aim.p] !== f && !P[aim.p].adj.some(n => X.access(s, f, s.owner[n]))) { const need = Math.ceil(Math.max(6, s.armies.filter(a => a.f === f).reduce((t, a) => Math.max(t, a.units.length), 0)) / 2); for (let k = 0; k < 3 && s.ships[f] < need && s.gold[f] > 150; k++) buyShip(s, f); }
-  const cap = l.find(i => isCapital(s, i)) ?? [...l].sort((x, y) => s.fort[y] - s.fort[x])[0], pat = PATTERN[culture(f)], limit = base * (foes.length ? .95 : aim ? .8 : .55) + (s.gold[f] > 300 && (foes.length || aim) ? s.gold[f] / 14 : 0); let up = b.army; const eng = s.armies.filter(a => a.f === f).reduce((t, a) => t + a.units.filter(u => u.t === 'siege').length, 0);
-  for (let k = 0; k < (foes.length ? 7 : aim ? 4 : 1); k++) { const t: UT = eng < 2 && aim && k === 0 && s.fort[aim.p] > 1 ? 'siege' : pat[Math.floor(r() * pat.length)], spot = [cap, ...l].find(i => !recruitBlock(s, i, t) && !foesAt(s, f, i).length); if (spot === undefined || up + UNITS[t].up > limit || s.gold[f] < (foes.length ? 50 : aim ? 110 : 200)) continue; recruit(s, spot, t); up += UNITS[t].up; }
+  const cap = l.find(i => isCapital(s, i)) ?? [...l].sort((x, y) => s.fort[y] - s.fort[x])[0], pat = PATTERN[culture(f)], limit = base * (foes.length ? .95 : aim ? .8 : .55) + (s.gold[f] > 300 && (foes.length || aim) ? s.gold[f] / 14 : 0); let up = b.army; const eng = s.armies.filter(a => a.f === f).reduce((t, a) => t + a.units.filter(u => bt(u.t) === 'siege').length, 0);
+  for (let k = 0; k < (foes.length ? 7 : aim ? 4 : 1); k++) { const t: UT = eng < 2 && aim && k === 0 && s.fort[aim.p] > 1 ? 'siege' : r() < .3 ? eliteOf(f) : pat[Math.floor(r() * pat.length)], spot = [cap, ...l].find(i => !recruitBlock(s, i, t) && !foesAt(s, f, i).length); if (spot === undefined || up + UNITS[t].up > limit || s.gold[f] < (foes.length ? 50 : aim ? 110 : 200)) continue; recruit(s, spot, t); up += UNITS[t].up; }
 }
 
 // ---------- wojsko ----------
@@ -76,6 +79,7 @@ export function diplomacy(s: State) {
     for (const v of X.vassals(s, f)) if (v !== me && !X.annexAns(s, v, f) && r() < .25) X.annex(s, v, f);
     if (r() < .16 && X.allies(s, f).length < 2) { const aim = d.aim[f], ow = aim && s.owner[aim.p], c = A.filter(q => q !== f && q !== ow && !X.allyAns(s, q, f) && !X.allyAns(s, f, q)).sort((x, y) => X.opinion(s, f, y) - X.opinion(s, f, x) + (dist(cap(s, f), cap(s, x)) - dist(cap(s, f), cap(s, y))) / 90)[0]; if (c) { if (c === me) offer({ f, k: 'ally' }); else X.makeAlly(s, f, c); } }
     if (r() < .14) { const c = A.filter(q => q !== f && !X.tradeAns(s, q, f) && !X.tradeAns(s, f, q)); if (c.length) { const q = c[Math.floor(r() * c.length)]; if (q === me) offer({ f, k: 'trade' }); else X.makeTrade(s, f, q); } }
+    if (r() < .07) { const c = A.filter(q => q !== f && !X.wedNo(s, q, f) && X.opinion(s, f, q) >= 0 && dist(cap(s, f), cap(s, q)) < 3200); if (c.length) { const q = c[Math.floor(r() * c.length)]; if (q === me) offer({ f, k: 'wed' }); else unite(s, f, q); } }
     if (r() < .08) { const c = [...X.neighbours(s, f)].find(q => q !== me && !atWar(s, f, q) && !X.vassalAns(s, q, f)); if (c) X.makeVassal(s, c, f); }
     for (const q of X.allies(s, f)) if (X.opinion(s, f, q) < -5 && r() < .3) X.breakPact(s, f, q, 'ally');
   }

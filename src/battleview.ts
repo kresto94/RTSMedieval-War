@@ -1,5 +1,5 @@
 // Odtwarzanie bitwy z zapisu faz. Tylko pokazuje wynik symulacji, niczego nie rozstrzyga.
-import { men, UNITS, type Result, type Side, type UT } from './battle.ts';
+import { bt, men, UNITS, type Result, type Side, type UT } from './battle.ts';
 import { shade, sprite, SPR, FOOT } from './soldiers.ts';
 import { rng } from './rng.ts';
 import type { Terrain } from './world.ts';
@@ -44,7 +44,7 @@ export class BattleView {
     const near = f.phase === 'melee' || f.phase === 'rout';
     for (const q of this.figs) {
       if (q.dead) { q.dead = Math.min(2, q.dead + dt * 1.6); continue; } const dir = q.s ? -1 : 1; let tx = q.hx, ty = q.hy;
-      if (q.flee) { tx = q.x - dir * 400; ty = q.y; } else if (this.assault) { if (q.s === 0 && this.i >= 1 && f.phase !== 'fire' && UNITS[q.t].kind !== 'mis' && q.t !== 'siege') tx += 74; } else if (q.sec < 3) { if (near) tx += dir * (UNITS[q.t].kind === 'mis' || q.t === 'siege' ? 24 : 76); if (f.phase === 'charge') tx += dir * (UNITS[q.t].charge >= 3 ? 84 : 20); if (f.phase === 'rout' && q.s === this.r.win) tx += dir * (q.kind === 'cav' ? 330 : 90); }
+      if (q.flee) { tx = q.x - dir * 400; ty = q.y; } else if (this.assault) { if (q.s === 0 && this.i >= 1 && f.phase !== 'fire' && UNITS[q.t].kind !== 'mis' && bt(q.t) !== 'siege') tx += 74; } else if (q.sec < 3) { if (near) tx += dir * (UNITS[q.t].kind === 'mis' || bt(q.t) === 'siege' ? 24 : 76); if (f.phase === 'charge') tx += dir * (UNITS[q.t].charge >= 3 ? 84 : 20); if (f.phase === 'rout' && q.s === this.r.win) tx += dir * (q.kind === 'cav' ? 330 : 90); }
       const v = (q.flee ? 210 : q.kind === 'cav' ? 230 : 135) * (.85 + q.ph * .3), dx = tx - q.x, dy = ty - q.y, d = Math.hypot(dx, dy); if (d > 2) { const m = Math.min(1, v * dt / d); q.x += dx * m; q.y += dy * m; q.ph = (q.ph + dt * 1.9) % 1; }
     }
     for (const a of this.shots) a.t += dt / a.d; this.shots = this.shots.filter(a => a.t < 1.25);

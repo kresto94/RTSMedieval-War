@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'; import test from 'node:test';
-import { FACTIONS } from '../src/factions.ts'; import { P } from '../src/world.ts'; import { men, REG, UTS, type UT } from '../src/battle.ts';
+import { FACTIONS } from '../src/factions.ts'; import { P } from '../src/world.ts'; import { men, REG, UNITS, UTS, type UT } from '../src/battle.ts';
 import * as G from '../src/game.ts'; import * as X from '../src/diplo.ts';
 const peace = (s: G.State, a: string, b: string) => { if (!G.atWar(s, a, b) || X.peaceAns(s, b, a, 'white')) return false; X.settlePeace(s, a, b, 'white'); return true; };
 const at = (n: string) => { const i = P.findIndex(p => p.name === n); assert.ok(i >= 0, n); return i; };
@@ -8,7 +8,7 @@ const mine = (s: G.State, f = 'pol') => s.armies.find(a => a.f === f)!;
 const big = (s: G.State, a: G.Army, n = 14) => { a.units = Array.from({ length: n }, (_, i) => ({ t: (['spear', 'axe', 'bow', 'knight'] as UT[])[i % 4], n: REG, x: 1, s: i % 3 })); a.mp = 3; return a; };
 export function sound(s: G.State) {
   const ids = new Set<number>();
-  for (const a of s.armies) { assert.ok(!ids.has(a.id)); ids.add(a.id); assert.ok(a.units.length && P[a.at], a.name); assert.ok(G.lands(s, a.f).length, 'armia bez państwa ' + a.f); for (const u of a.units) assert.ok(u.n >= 1 && u.n <= REG && Number.isFinite(u.x) && u.s >= 0 && u.s < 4 && UTS.includes(u.t), JSON.stringify(u)); if (a.siege !== null) assert.ok(s.owner[a.at] !== a.f, 'oblega własne'); }
+  for (const a of s.armies) { assert.ok(!ids.has(a.id)); ids.add(a.id); assert.ok(a.units.length && P[a.at], a.name); assert.ok(G.lands(s, a.f).length, 'armia bez państwa ' + a.f); for (const u of a.units) assert.ok(u.n >= 1 && u.n <= REG && Number.isFinite(u.x) && u.s >= 0 && u.s < 4 && u.t in UNITS, JSON.stringify(u)); if (a.siege !== null) assert.ok(s.owner[a.at] !== a.f, 'oblega własne'); }
   for (const f of FACTIONS) { assert.ok(Number.isFinite(s.gold[f.id]) && s.ships[f.id] >= 0, f.id); }
   P.forEach((p, i) => { assert.ok(s.gar[i] >= 0 && Number.isFinite(s.gar[i]) && s.unrest[i] >= 0 && s.unrest[i] <= 100 && s.fort[i] >= 0 && s.fort[i] <= 5, p.name); assert.ok(Object.keys(s.bld[i]).length <= G.slots(i), p.name + ' za dużo budynków'); });
   for (const k in s.wars) for (const f of k.split('|')) assert.ok(G.lands(s, f).length, 'wojna z nieistniejącym ' + k);

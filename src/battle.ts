@@ -1,9 +1,11 @@
 // Symulacja bitwy: ostrzał, szarża, zwarcie, pościg. Bez DOM, wynik zależy tylko od danych i ziarna.
 import type { Terrain } from './world.ts';
-export type UT = 'levy' | 'spear' | 'axe' | 'bow' | 'xbow' | 'light' | 'harch' | 'knight' | 'siege';
-export interface UType { name: string; one: string; fire: number; charge: number; melee: number; def: number; mor: number; cost: number; up: number; kind: 'inf' | 'mis' | 'cav' | 'eng'; need?: [string, number]; hint: string }
+import { bonus, ELITE, type EId, type SK } from './elite.ts';
+export type BT = 'levy' | 'spear' | 'axe' | 'bow' | 'xbow' | 'light' | 'harch' | 'knight' | 'siege';
+export type UT = BT | EId;
+export interface UType { name: string; one: string; fire: number; charge: number; melee: number; def: number; mor: number; cost: number; up: number; kind: 'inf' | 'mis' | 'cav' | 'eng'; need?: [string, number]; hint: string; base?: BT; only?: string }
 export const REG = 250;
-export const UNITS: Record<UT, UType> = {
+const BASE: Record<BT, UType> = {
   levy: { name: 'Pospolite ruszenie', one: 'Ruszenie', fire: 1, charge: 1, melee: 4, def: 5, mor: 35, cost: 8, up: 1, kind: 'inf', hint: 'Tanie i kruche.' },
   spear: { name: 'Włócznicy', one: 'Włócznie', fire: 0, charge: 2, melee: 7, def: 11, mor: 55, cost: 20, up: 2, kind: 'inf', hint: 'Zatrzymują szarżę jazdy.' },
   axe: { name: 'Topornicy', one: 'Topory', fire: 0, charge: 5, melee: 10, def: 8, mor: 60, cost: 26, up: 3, kind: 'inf', need: ['kosz', 1], hint: 'Przełamują piechotę.' },
@@ -14,7 +16,9 @@ export const UNITS: Record<UT, UType> = {
   knight: { name: 'Rycerstwo', one: 'Rycerze', fire: 0, charge: 18, melee: 12, def: 11, mor: 70, cost: 70, up: 7, kind: 'cav', need: ['staj', 2], hint: 'Najsilniejsza szarża w grze.' },
   siege: { name: 'Machiny oblężnicze', one: 'Machiny', fire: 3, charge: 0, melee: 2, def: 3, mor: 40, cost: 60, up: 5, kind: 'eng', need: ['mach', 1], hint: 'Osłabiają mury i skracają oblężenie.' },
 };
-export const UTS = Object.keys(UNITS) as UT[];
+export const UTS = Object.keys(BASE) as BT[], UNITS: Record<UT, UType> = { ...BASE, ...ELITE }, ALLT = Object.keys(UNITS) as UT[];
+/** Typ podstawowy: unikalna formacja walczy i wygląda jak odmiana swojej podstawy. */
+export const bt = (t: UT): BT => UNITS[t].base ?? t as BT;
 /** s: 0 lewe skrzydło, 1 środek, 2 prawe skrzydło, 3 odwód. */
 export interface Unit { t: UT; n: number; x: number; s: number }
 export type Tac = 'mur' | 'klin' | 'nek' | 'flank' | 'srod' | 'odw';
@@ -27,20 +31,20 @@ export const TACS: Record<Tac, { name: string; beats: Tac; hint: string; need: s
   odw: { name: 'Silny odwód', beats: 'flank', hint: 'Dobry na oskrzydlenie, słaby na głęboki środek.', need: '15% ludzi w odwodzie' },
 };
 export const TAC = Object.keys(TACS) as Tac[];
-export interface Side { f: string; units: Unit[]; skill: number; tac: Tac; fort?: number; landing?: boolean; highland?: boolean }
+export interface Side { f: string; units: Unit[]; skill: number; tac: Tac; fort?: number; landing?: boolean; highland?: boolean; up?: number[] }
 export interface Cell { men: number; mor: number; out: boolean }
 export interface Frame { phase: 'start' | 'fire' | 'charge' | 'melee' | 'rout'; c: [Cell[], Cell[]]; lost: [number, number]; ev: string[] }
 export interface Result { win: 0 | 1; held: boolean; frames: Frame[]; start: [number, number]; lost: [number, number]; left: [Unit[], Unit[]]; why: string[] }
 
 export const men = (u: Unit[]) => u.reduce((a, q) => a + q.n, 0);
 const share = (u: Unit[], f: (q: Unit) => boolean) => men(u.filter(f)) / (men(u) || 1);
-const isMis = (q: Unit) => q.t === 'bow' || q.t === 'xbow' || q.t === 'harch';
+const isMis = (q: Unit) => ['bow', 'xbow', 'harch'].includes(bt(q.t));
 export function canTac(u: Unit[], t: Tac) { const inf = share(u, q => UNITS[q.t].kind === 'inf'), cav = share(u, q => UNITS[q.t].kind === 'cav'); return t === 'mur' ? inf >= .4 : t === 'klin' || t === 'flank' ? cav >= .2 : t === 'nek' ? share(u, isMis) >= .25 : t === 'srod' ? inf >= .5 : share(u, q => q.s === 3) >= .15; }
 /** Domyślny szyk: piechota i strzelcy przez całą linię, jazda na skrzydłach, ruszenie w odwodzie. */
 export function deploy(units: Unit[]): Unit[] {
   const u = units.map(q => ({ ...q })), w = [0, 0, 0, 0], put = (q: Unit, s: number) => { q.s = s; w[s] += q.n; };
   for (const q of u.filter(q => UNITS[q.t].kind === 'cav').sort((a, b) => UNITS[b.t].charge - UNITS[a.t].charge)) put(q, w[0] <= w[2] ? 0 : 2);
-  for (const k of ['spear', 'axe', 'bow', 'xbow', 'levy', 'siege'] as UT[]) for (const q of u.filter(q => q.t === k)) put(q, w[1] <= Math.min(w[0], w[2]) * 1.4 + 1 ? 1 : w[0] <= w[2] ? 0 : 2);
+  for (const k of ['spear', 'axe', 'bow', 'xbow', 'levy', 'siege'] as UT[]) for (const q of u.filter(q => bt(q.t) === k)) put(q, w[1] <= Math.min(w[0], w[2]) * 1.4 + 1 ? 1 : w[0] <= w[2] ? 0 : 2);
   if (u.length >= 7) { const r = u.filter(q => q.s === 1 && q.t !== 'siege').sort((a, b) => UNITS[a.t].cost - UNITS[b.t].cost)[0]; if (r && w[1] - r.n > 0) r.s = 3; }
   for (const s of [0, 1, 2]) if (!u.some(q => q.s === s)) { const from = [0, 1, 2, 3].sort((a, b) => u.filter(q => q.s === b).length - u.filter(q => q.s === a).length)[0], g = u.filter(q => q.s === from); if (g.length > 1) g[g.length - 1].s = s; }
   return u;
@@ -54,16 +58,16 @@ const SN = ['lewe skrzydło', 'środek', 'prawe skrzydło'];
 
 /** Strona 0 atakuje. assault: szturm murów, jeden sektor, szarża bez znaczenia. */
 export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, assault = false): Result {
-  const S = [a, b], nS = assault ? 1 : 3, width = assault ? 1100 : WIDTH[terrain], start: [number, number] = [men(a.units), men(b.units)];
-  const mk = (sd: Side, s: number): Sec => { const u = sd.units.filter(q => q.n > 0 && (assault ? s === 0 : q.s === (s === 1 && nS === 1 ? q.s : s))).map(q => ({ ...q })), n = men(u), mor = n ? u.reduce((t, q) => t + q.n * (UNITS[q.t].mor + q.x * 4), 0) / n + sd.skill * 3 : 0; return { u, mor, m0: mor, n0: n, out: !n }; };
+  const S = [a, b], V = (s: number, q: Unit, k: SK) => UNITS[q.t][k] + bonus(S[s].f, S[s].up, bt(q.t), k), nS = assault ? 1 : 3, width = assault ? 1100 : WIDTH[terrain], start: [number, number] = [men(a.units), men(b.units)];
+  const mk = (sd: Side, s: number): Sec => { const u = sd.units.filter(q => q.n > 0 && (assault ? s === 0 : q.s === (s === 1 && nS === 1 ? q.s : s))).map(q => ({ ...q })), n = men(u), mor = n ? u.reduce((t, q) => t + q.n * (V(S.indexOf(sd), q, 'mor') + q.x * 4), 0) / n + sd.skill * 3 : 0; return { u, mor, m0: mor, n0: n, out: !n }; };
   const F = S.map(sd => Array.from({ length: nS }, (_, i) => mk(sd, i))), R = S.map(sd => assault ? null : mk(sd, 3)), fled: Unit[][] = [[], []], frames: Frame[] = [], ev: string[] = [];
   const M = { fire: [0, 0], charge: [0, 0], melee: [0, 0], spears: [0, 0], flank: [0, 0], first: null as null | [number, number, string], res: [0, 0] };
   const tac = [a.tac && TACS[a.tac].beats === b.tac ? 1.2 : TACS[b.tac].beats === a.tac ? .85 : 1, 0]; tac[1] = tac[0] === 1.2 ? .85 : tac[0] === .85 ? 1.2 : 1;
   const lead = S.map(q => 1 + q.skill * .04), fort = b.fort ?? 0;
-  const def = (s: number, c: Sec) => { const n = men(c.u) || 1; return c.u.reduce((t, q) => t + q.n * UNITS[q.t].def * (1 + q.x * .06), 0) / n * (s === 1 ? DEF[terrain] * (1 + fort * .42) * (b.highland ? 1.2 : 1) : 1); };
+  const def = (s: number, c: Sec) => { const n = men(c.u) || 1; return c.u.reduce((t, q) => t + q.n * V(s, q, 'def') * (1 + q.x * .06), 0) / n * (s === 1 ? DEF[terrain] * (1 + fort * .42) * (b.highland ? 1.2 : 1) : 1); };
   // Dzień bitwy sprzyja jednej armii bardziej, a każdy sektor ma własny los.
   const day = [0, 1].map(() => Array.from({ length: 3 }, () => 0)); for (const s of [0, 1]) { const d = (rnd() + rnd() - 1) * .30; for (const i of [0, 1, 2]) day[s][i] = 1 + d + (rnd() + rnd() - 1) * .34; }
-  const luck = () => .85 + rnd() * .3, avg = (u: Unit[], k: 'melee' | 'fire' | 'charge') => u.reduce((t, q) => t + q.n * UNITS[q.t][k] * (1 + q.x * .07), 0) / (men(u) || 1);
+  const luck = () => .85 + rnd() * .3, avg = (s: number, u: Unit[], k: 'melee' | 'fire' | 'charge') => u.reduce((t, q) => t + q.n * V(s, q, k) * (1 + q.x * .07), 0) / (men(u) || 1);
   const power = (n: number) => Math.min(width, n) + Math.max(0, n - width) * .25, land = (s: number) => s === 0 && a.landing ? .85 : 1;
   type Hit = [side: number, sec: number, loss: number, mor: number]; let lost: [number, number] = [0, 0];
   const target = (s: number, i: number) => { const o = F[1 - s]; if (!o[i].out) return i; let t = -1; for (let j = 0; j < nS; j++) if (!o[j].out && (t < 0 || Math.abs(j - i) < Math.abs(t - i))) t = j; return t; };
@@ -73,24 +77,24 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   const over = () => { const o = F.map(q => q.filter(c => c.out).length); return assault ? o[0] + o[1] > 0 : o[0] >= 2 || o[1] >= 2; };
   snap('start');
   for (let r = 0; r < 2 && !over(); r++) {
-    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i), sh = c.u.filter(q => UNITS[q.t].fire > 0); if (c.out || t < 0 || !sh.length) return; const l = power(men(sh)) * .02 * avg(sh, 'fire') / def(1 - s, F[1 - s][t]) * FIRE[terrain] * tac[s] * lead[s] * luck() * day[s][i]; M.fire[s] += l; h.push([1 - s, t, l, 0]); });
+    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i), sh = c.u.filter(q => V(s, q, 'fire') > 0); if (c.out || t < 0 || !sh.length) return; const l = power(men(sh)) * .02 * avg(s, sh, 'fire') / def(1 - s, F[1 - s][t]) * FIRE[terrain] * tac[s] * lead[s] * luck() * day[s][i]; M.fire[s] += l; h.push([1 - s, t, l, 0]); });
     apply(h, 'ostrzał'); snap('fire');
   }
   if (!assault && !over()) {
     const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => {
-      const t = target(s, i), ch = c.u.filter(q => UNITS[q.t].charge >= 3); if (c.out || t < 0 || !ch.length) return; const T = F[1 - s][t], n = men(ch), cav = men(ch.filter(q => UNITS[q.t].kind === 'cav')) / n, sp = share(T.u, q => q.t === 'spear') + share(T.u, q => q.t === 'levy') * .3;
-      const l = power(n) * .02 * avg(ch, 'charge') * (1 - .6 * sp * cav) / def(1 - s, T) * (cav * CAV[terrain] + 1 - cav) * tac[s] * lead[s] * land(s) * luck() * day[s][i], back = Math.min(n, power(men(T.u))) * .02 * avg(T.u, 'melee') * (1 + .5 * sp * cav) / def(s, { ...c, u: ch }) * luck();
+      const t = target(s, i), ch = c.u.filter(q => V(s, q, 'charge') >= 3); if (c.out || t < 0 || !ch.length) return; const T = F[1 - s][t], n = men(ch), cav = men(ch.filter(q => UNITS[q.t].kind === 'cav')) / n, sp = share(T.u, q => bt(q.t) === 'spear') + share(T.u, q => q.t === 'levy') * .3;
+      const l = power(n) * .02 * avg(s, ch, 'charge') * (1 - .6 * sp * cav) / def(1 - s, T) * (cav * CAV[terrain] + 1 - cav) * tac[s] * lead[s] * land(s) * luck() * day[s][i], back = Math.min(n, power(men(T.u))) * .02 * avg(1 - s, T.u, 'melee') * (1 + .5 * sp * cav) / def(s, { ...c, u: ch }) * luck();
       M.charge[s] += l; if (sp * cav > .3) M.spears[1 - s] += back; h.push([1 - s, t, l, n * cav > men(T.u) * .15 ? 10 * (1 - .6 * sp) * CAV[terrain] : 0], [s, i, back, 0]);
     }); apply(h, 'szarża'); reserves(); snap('charge');
   }
   for (let r = 0; r < 8 && !over(); r++) {
-    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(c.u, 'melee') / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, fl ? 15 : 0]); });
+    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(s, c.u, 'melee') / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, fl ? 15 : 0]); });
     apply(h, 'zwarcie'); if (!over()) reserves(); snap('melee');
   }
   const o = F.map(q => q.filter(c => c.out).length), held = !over(), win: 0 | 1 = held ? 1 : assault ? (o[1] ? 0 : 1) : o[0] === o[1] ? (F[0].reduce((t, c) => t + Math.max(0, c.mor), 0) > F[1].reduce((t, c) => t + Math.max(0, c.mor), 0) ? 0 : 1) : o[0] < o[1] ? 0 : 1, L = 1 - win;
   const all = [0, 1].map(s => [...F[s].flatMap(c => c.u), ...(R[s]?.u ?? []), ...fled[s]]);
   if (!held && !(assault && win === 1)) {
-    const cs = share(all[win], q => UNITS[q.t].kind === 'cav') + share(all[win], q => q.t === 'light' || q.t === 'harch') * .5, own = share(all[L], q => UNITS[q.t].kind === 'cav');
+    const cs = share(all[win], q => UNITS[q.t].kind === 'cav') + share(all[win], q => ['light', 'harch'].includes(bt(q.t))) * .5, own = share(all[L], q => UNITS[q.t].kind === 'cav');
     const k = clamp((.10 + .30 * cs - .12 * own) * (terrain === 'f' || terrain === 'm' ? .6 : 1), .05, .4), n = men(all[L]); for (const q of all[L]) q.n *= 1 - k; lost[L] += n * k; if (n * k > 1) ev.push(`${L}:pościg zabiera ${Math.round(n * k)} ludzi`); snap('rout');
   }
   const left = all.map((u, s) => merge(sides(S[s]), u)) as [Unit[], Unit[]];
@@ -107,7 +111,7 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   if (W === 1 && fort > .4) why.push([fort * 26, `Mury poziomu ${num(fort)} chroniły obrońców.`]); if (W === 1 && DEF[terrain] > 1.05 && !assault) why.push([(DEF[terrain] - 1) * 170, `Teren (${TNAME[terrain]}) pomógł obrońcom.`]);
   if (S[W].skill > S[L].skill + 1) why.push([(S[W].skill - S[L].skill) * 9, `Lepszy dowódca: ${S[W].skill} do ${S[L].skill}.`]); if (W === 1 && a.landing) why.push([25, 'Atakujący walczył prosto po desancie.']);
   if (M.res[W] && !M.res[L]) why.push([24, `Odwód ${who(W)} załatał linię w krytycznej chwili.`]); if (held) why.push([90, 'Atak wytracił impet. Obrońca utrzymał pole.']);
-  const q0 = avg(S[W].units, 'melee') + def(0, mk(S[W], 0)) * .5, q1 = avg(S[L].units, 'melee') + def(0, mk(S[L], 0)) * .5; if (q0 > q1 * 1.12) why.push([(q0 / q1 - 1) * 90, `Lepsze wojsko ${who(W)} w zwarciu.`]);
+  const q0 = avg(W, S[W].units, 'melee') + def(W, mk(S[W], 0)) * .5, q1 = avg(L, S[L].units, 'melee') + def(L, mk(S[L], 0)) * .5; if (q0 > q1 * 1.12) why.push([(q0 / q1 - 1) * 90, `Lepsze wojsko ${who(W)} w zwarciu.`]);
   why.push([1, 'Wynik ważył się do końca. Zdecydowało szczęście.']);
   return { win, held, frames, start, lost: [0, 1].map(s => start[s] - men(left[s])) as [number, number], left, why: why.sort((p, q) => q[0] - p[0]).slice(0, 3).filter((q, i) => i === 0 || q[0] > 5).map(q => q[1]) };
 }

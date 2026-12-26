@@ -2,7 +2,7 @@
 
 Turowa strategia średniowieczna na Androida: 20 państw, 120 prowincji, start w 1080 r. Bitwy rozstrzyga symulacja.
 
-**Stan:** etap 3 z 6 (dyplomacja, sojusze, wasale, koalicje, komputer prowadzący wojny). Zobacz [plan](docs/PLAN.md) i [listę do poprawy](docs/DO_POPRAWY.md).
+**Stan:** etap 4a z 6 (rody, charakter i brzemię władców, unikalne formacje i ulepszenia). Zobacz [plan](docs/PLAN.md) i [listę do poprawy](docs/DO_POPRAWY.md).
 
 ![Mapa](grafika/mapa-calosc.png)
 ![Bitwa](grafika/bitwa.png)

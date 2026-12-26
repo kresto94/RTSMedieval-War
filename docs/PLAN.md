@@ -35,7 +35,7 @@ Cel: przeciętna tura trwa 1-2 minuty, a przerwaną grę można wznowić w dowol
 - **Cel dziejowy:** osobny dla każdego państwa, tabela w części 3.
 - **Prestiż:** najwyższy wynik w ostatnim roku, liczony z ziem, bogactwa, rodu i wiary.
 
-Przegrywasz, gdy wygaśnie ród albo stracisz ostatnią prowincję.
+Przegrywasz, gdy stracisz ostatnią prowincję. Wygaśnięcie rodu osłabia państwo, ale nie kończy gry.
 
 ## 3. Frakcje w 1080 roku
 
@@ -180,6 +180,12 @@ Bitwa trwa na ekranie 15-30 s, z przyspieszeniem i pominięciem. Potem gra podaj
 - **Wiara:** katolicyzm, prawosławie, islam sunnicki, islam szyicki, pogaństwo.
 - **Papież:** łaska, ekskomunika, krucjaty. Cesarz może wystawić antypapieża. Od 1080 r. trwa spór o inwestyturę.
 - **Muzułmanie:** dżihad i spór Fatymidów z sunnitami.
+
+### Dwór, możni i unikalne wojska (rozszerzenie etapu 4)
+- **4a, dwór i wojska:** 6-12 osób na państwo, wiek, śmierć, małżeństwa. Władca ma cztery umiejętności, dwie cechy i brzemię (0-100): czyny wbrew charakterowi je zwiększają, od 50 słabną umiejętności, przy 100 władca się załamuje. Każde państwo ma jedną unikalną formację i trzy własne ulepszenia.
+- **4b, sukcesja i możni:** seniorat, elekcja, primogenitura i wybór doży. Podział ziem zapowiadany z wyprzedzeniem. 3-5 rodów możnych z żądaniami: ziemia, inny władca, niższe podatki. Dług: przysługa lub sekret, które wymuszają jedną zgodę.
+- **4c, wiara:** łaska papieża, ekskomunika, dżihad i krucjaty ze wspólnym skarbcem. Łup dzieli się według wkładu wojska i pieniędzy.
+- **Wygaśnięcie rodu:** możni wybierają nową dynastię, a tron chwieje się przez 6 lat. Gra trwa dalej, przegrywa się tylko przez utratę ziem.
 
 ## 8. Wydarzenia
 
