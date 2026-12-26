@@ -7,13 +7,13 @@ Lista narastająca. Pozycja znika dopiero po naprawie.
 4. Na małym oddaleniu podpis „Anglia” wchodzi na Walię, a „Normanowie” na morze.
 5. Granice prowincji są generowane automatycznie. Do ręcznej korekty m.in. Wenecja (sięga Alp i Istrii) i Aleppo (za duże).
 6. Ludność, żyzność, dochody i siła załóg to wartości gry, nie dane historyczne. Do strojenia w etapie 6.
-7. Część cech państw i wszystkie cele dziejowe są opisem (etapy 3-5). Działają: Polska, Cesarstwo, Anglia, Szkocja, Dania, Norwegia, Szwecja, Węgry, Bizancjum, Wenecja (podwójny handel), Kastylia, Egipt, Seldżucy.
-8. Władcy się nie starzeją, a dowódcy nie giną. Rody dopiero w etapie 4.
+7. Część cech państw jest tylko opisem. Cele dziejowe dają roszczenia do ziem, ale za ich spełnienie nie ma nagrody (etap 5).
+8. Władcy się nie starzeją, a dowódcy nie giną. Charakter władcy nie wpływa jeszcze na decyzje komputera (etap 4).
 9. Brak dźwięku. Przenieść z archiwum w etapie 5.
-10. Komputer broni się i odbija ziemie, ale sam nie wypowiada wojen (etap 3).
-11. Start nierówny: Ruś i Polska mają łatwe cele, a Kastylia, Egipt i Wenecja nie zdobędą sąsiada bez dozbrojenia.
-12. Bunty prawie nie występują, a niepokój ma za mały wpływ.
-13. Różnica sił 1,5 do 1 niemal przesądza bitwę. Sprawdzić, czy to nie za ostro.
-14. Bez realizacji z planu: jednostki specjalne państw, uniwersytet, blokady portów, podkop i przekupstwo przy oblężeniu, unikanie bitwy, faza manewru i pogoda.
-15. Gdy wróg atakuje w turze komputera, gracz widzi raport, ale nie animację bitwy.
-16. Dowódcy różnych armii mogą mieć to samo imię.
+10. Start nierówny: w 200 kampaniach pierwsze miejsce zajmują głównie Francja (44%), Cesarstwo (32%) i Bizancjum (16%). Polska, Skandynawia, Ruś, Węgry, Wenecja i Kastylia ani razu.
+11. Różnica sił 1,5 do 1 niemal przesądza bitwę. Sprawdzić, czy to nie za ostro.
+12. Bez realizacji z planu: jednostki specjalne państw, uniwersytet, blokady portów, podkop i przekupstwo przy oblężeniu, unikanie bitwy, faza manewru i pogoda.
+13. Francja miała zaczynać z luźnymi wasalami (Flandria, Anjou, Akwitania, Tuluza). Dziś to prowincje niezależne.
+14. Poziomy trudności zmieniają głównie śmiałość rywali wobec gracza (Legenda także dochód), a nie jakość ich planowania.
+15. Komputer prowadzi ok. 128 wojen na 100 lat. Sprawdzić w grze, czy świat nie jest zbyt niespokojny.
+16. Bierna Polska upada średnio po 60 latach na Łatwym i po 25 na Zwykłym (mediana z 40 kampanii). Sprawdzić z żywym graczem, czy to dobre tempo.
