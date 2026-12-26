@@ -27,6 +27,10 @@ def ships():
     A=Image.new('RGBA',(720,220));M=Image.new('L',A.size)
     for i,k in enumerate(('nord','kog','isl')):A.paste(clean(white(f'{T}/sh/{k}.png')),(i*240,0));M.paste(mask(f'{T}/sh/{k}_m.png'),(i*240,0))
     save(A,'ships',84);save(M,'ships_m',60)
+def faces():
+    # Kadr bliżej twarzy: od czubka nakrycia głowy, te same proporcje.
+    for f in sorted(glob.glob(f'{T}/faces/*.png')):
+        im=Image.open(f).convert('RGBA');w,h=im.size;t=max(0,im.getbbox()[1]-int(h*.045));H=h-t;W=int(H*w/h);x=(w-W)//2;save(clean(im.crop((x,t,x+W,h)).resize((256,288),Image.LANCZOS)),'f_'+os.path.basename(f)[:-4],80)
 def pop(im):return ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.22)).enhance(1.12)
 def many(d,pre,size,q):
     for f in sorted(glob.glob(f'{T}/{d}/*.png')):
@@ -34,5 +38,5 @@ def many(d,pre,size,q):
 def tyt():
     f=f'{T}/ty/tytul.png'
     if os.path.exists(f):save(pop(Image.open(f).convert('RGB')),'tytul',78)
-P={'sol':sol,'ships':ships,'troops':troops,'cities':cities,'faces':lambda:many('faces','f_',(256,288),80),'scenes':lambda:many('sc','v_',(960,528),76),'events':lambda:many('ev','e_',(960,528),74) or tyt(),'fields':lambda:many('fd','b_',(1600,900),74),'map':lambda:[save(Image.open(f'{T}/as/{n}.webp').convert('RGB'),n,q) for n,q in(('land',72),('sea',70))]}
+P={'sol':sol,'ships':ships,'troops':troops,'cities':cities,'faces':faces,'scenes':lambda:many('sc','v_',(960,528),76),'events':lambda:many('ev','e_',(960,528),74) or tyt(),'fields':lambda:many('fd','b_',(1600,900),74),'map':lambda:[save(Image.open(f'{T}/as/{n}.webp').convert('RGB'),n,q) for n,q in(('land',72),('sea',70))]}
 for n in sys.argv[2:] or P:P[n]();print(n)

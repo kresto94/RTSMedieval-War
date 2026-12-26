@@ -27,15 +27,25 @@ def tent(B,x,y,z,r,c,c2,h=None,gold=True):
         if abs((a+b)/2-4.712)>.16:B.add(mt,[q(a,r,-.3),q(b,r,-.3),q(b,r*1.02,h*.62),q(a,r*1.02,h*.62)],[(0,1,2,3)])
         B.add(mt,[q(a,r*1.1,h*.58),q(b,r*1.1,h*.58),q(b,r*.45,h*1.05),q(a,r*.45,h*1.05),q(b,.05,h*1.62),q(a,.05,h*1.62)],[(0,1,2,3),(3,2,4,5)])
     B.add(DARK(),[(x-r*.2,y-r*.96,z),(x+r*.2,y-r*.96,z),(x+r*.06,y-r*1.,z+h*.6),(x-r*.06,y-r*1.,z+h*.6)],[(0,1,2,3)]);banner(B,x,y,z+h*1.6,1.3,c,1.2,.7)
+FX=[]
 def fire(s,x,y,z,h,power=300,n=26):
+    """Duży ogień powstaje w fx.py, mały (świeca, pochodnia) to bryła."""
+    light('POINT',(x,y-h*.2,z+h*.5),(0,0,0),power,h*.3,(1,.50,.16))
+    if h>=1:FX.append(('f',(x,y,z),h,0,None));return
     r=s.rng;hot=m.flat('#ffa030',.5,0.,5.);org=m.flat('#ff5a10',.5,0.,3.);red=m.flat('#c82c06',.5,0.,1.6)
     for i in range(n):
         k=r.random();a=r.random()*6.28;q=r.random()**.6*h*.36;hh=h*(1-q/(h*.42))*r.uniform(.5,1);px,py=x+math.cos(a)*q,y+math.sin(a)*q;w=hh*.15;pts=[(px+math.sin(t*5+a)*w*.7*t,py,z+hh*t) for t in np.linspace(0,1,8)];tube(pts,[w*(1.05-t)**.8*(.6+1.3*t*(1-t)*2) +.004 for t in np.linspace(0,1,8)],[hot,org,red][int(k*3)] if q>h*.10 else hot,'fl',7)
-    light('POINT',(x,y-h*.2,z+h*.5),(0,0,0),power,h*.3,(1,.50,.16))
-def smoke(s,x,y,z,h,r0,c='#4a4440',n=26):
-    mt=N('smoke');mt.set(Base_Color=lin(c),Roughness=1.);tr=mt.n('ShaderNodeBsdfTransparent');lw=mt.n('ShaderNodeLayerWeight',Blend=.35);mx=mt.n('ShaderNodeMixShader');rr=mt.ramp(lw,'Facing',[(.1,.42),(.75,1.)]);mt.l(rr,0,mx,0);mt.l(mt.b,0,mx,1);mt.l(tr,0,mx,2);mt.l(mx,0,mt.o,0)
-    for i in range(n):
-        t=i/n;r=r0*(.5+1.9*t)*s.rng.uniform(.8,1.2);bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3,radius=r,location=(x+t*t*h*.55+s.rng.normal(0,r*.35),y+s.rng.normal(0,r*.3),z+t*h));o=bpy.context.object;v=np.array([q.co for q in o.data.vertices]);u=v/r;v*=(1+.35*(noise2(u[:,0]*1.7+i,u[:,1]*1.7+u[:,2]*1.3,3,3)-.5)[:,None]);o.data.vertices.foreach_set('co',v.ravel().astype(np.float32));o.data.materials.append(mt.m);bpy.ops.object.shade_smooth()
+def smoke(s,x,y,z,h,r0,c='#4a4440',n=26):FX.append(('s',(x,y,z),h,r0,c))
+def paint_fx(out):
+    """Przelicza położenia z przestrzeni na piksele i nakłada efekty, od najdalszych."""
+    from bpy_extras.object_utils import world_to_camera_view as wv
+    from mathutils import Vector
+    import fx;sc=bpy.context.scene;cam=sc.camera;W,H=sc.render.resolution_x,sc.render.resolution_y;L=[]
+    for k,(x,y,z),h,r,c in FX:
+        a=wv(sc,cam,Vector((x,y,z)));b=wv(sc,cam,Vector((x,y,z+1)))
+        if a.z<=0:continue
+        u=abs(b.y-a.y)*H;L.append((a.z,(k,a.x*W,(1-a.y)*H,h*u*(1.25 if k=='f' else 1),max(4,r*u*.62),[int(c[i:i+2],16)/255 for i in(1,3,5)] if c else None)))
+    L.sort(key=lambda q:(-q[0],q[1][0]=='f'));FX.clear();fx.apply(out,[q[1] for q in L]) if L else None
 def barrel(B,x,y,z,k=1.):
     lathe(B,m.wood('#7a5232',.8),x,y,[(.30*k,z),(.38*k,z+.45*k),(.30*k,z+.9*k),(.01,z+.9*k)],16);[lathe(B,m.steel('#4a4e54',.5),x,y,[(r*k,z+q*k-.03),(r*k,z+q*k+.03)],16) for q,r in((.18,.352),(.72,.352))]
 def crate(B,x,y,z,k=.8,a=0.):box(B,m.wood('#8a6238',.7),x,y,k,k,z,z+k*.8,a);[box(B,m.wood('#5e3f24',.7),x,y,k*1.05,k*1.05,z+k*q,z+k*(q+.09),a) for q in(.02,.68)]
@@ -61,7 +71,7 @@ def cart(s,x,y,a,load='sack'):
     for i in range(7):p=R(s.rng.uniform(-.4,.4),-1+i*.33);sack(B,*p,z+.87,.36) if load=='sack' else lathe(B,rockm('#5a5650'),*p,[(.3,z+.85),(.33,z+1.1),(.2,z+1.4),(.01,z+1.45)],7)
 def start(seed,f,mat,sun=(-.6,-.45,.45),**k):
     global _fig;_fig.clear();s=Sc(seed,sun=sun,spp=int(os.environ.get('SPP','30')),**{'D':260.,**k});s.ter(f,mat,(-90,90),(-14,240),(320,300),1.8);s.bush=None;return s
-def fin(s,out,p,t,lens=36):camera(p,t,lens);s.B.done();haze(s.hz,s.D);render(out)
+def fin(s,out,p,t,lens=36):camera(p,t,lens);s.B.done();haze(s.hz,s.D);render(out);paint_fx(out)
 fl=lambda k=.3,q=.12:(lambda x,y:k*noise2(x*q,y*q,3)+.10*noise2(x*.9,y*.9,6))
 DIRT=lambda:ground('#a08a62','#84704c','#b8a078',rock='#8b8478',slope=.3)
 def street(s,wall,roof,n=7,y0=18,gap=6.5,cu='h',glow=None):
@@ -198,7 +208,7 @@ def wylom(o):
     s=start(47,lambda x,y:.7*noise2(x*.08,y*.08,3)+2.4*np.exp(-((x/6.5)**2+((y-28)/5)**2)),ground('#978a60','#7d704a','#a8966c'),(-.6,-.45,.4),D=190.,hz='#d0b898');st=stone('#cdbf9e',.7);B=s.B;T=tiles('#9a4a33')
     curtain(s,st,[(-46,34),(-26,30),(-8,29)],8,3.2,13,T,14,2.4);curtain(s,st,[(9,29),(27,30),(47,34)],8,3.2,13,T,14,2.4)
     for i in range(210):x=s.rng.normal(0,4.4);y=26+s.rng.normal(0,3.2);k=s.rng.uniform(.25,.95);z=s.z(x,y);a=s.rng.random()*3;box(B,st,x,y,k*1.3,k,z-.3,z+k*s.rng.uniform(.4,1.),a)
-    [wallseg(B,st,(q*7.4,29),(q*5.4,29),0,h,2.4,False) for q,h in((-1,5.6),(1,4.6))];smoke(s,1,31,1,16,1.7,'#a89a84',18);house(B,-9,46,8,9,5,0,plaster('#e2d6bc'),T,.2,5);house(B,8,48,8,9,5,0,plaster('#e2d6bc'),T,-.2,5);fire(s,8,47,6,5,500,14)
+    [wallseg(B,st,(q*7.4,29),(q*5.4,29),0,h,2.4,False) for q,h in((-1,5.6),(1,4.6))];smoke(s,1,31,1,16,1.7,'#a89a84',18);house(B,-9,46,8,9,5,0,plaster('#e2d6bc'),T,.2,5);house(B,8,48,8,9,5,0,plaster('#e2d6bc'),T,-.2,5)
     for i,(t,x,y,a,fr) in enumerate((('spear',-2.2,9,-165,1),('axe',.6,10.2,172,3),('spear',3,8.8,165,1),('axe',-.9,14,-175,4),('spear',2.4,14.6,170,3),('spear',-3.6,15,-160,2),('axe',.4,19.5,178,3),('spear',-2,20.4,-175,4))):put(s,t,'west',fr,x,y,a,'#2c4f9e')
     for x,y,a in((-1.6,27,0),(1.,27.6,5),(2.9,26.6,-8),(-3.2,28,8)):put(s,'spear','west',4,x,y,a,'#a8232c')
     fin(s,o,(0,-2.6,2.7),(0,22,4.2),32)

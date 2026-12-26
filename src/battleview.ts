@@ -16,7 +16,7 @@ export class BattleView {
   constructor(cv: HTMLCanvasElement, r: Result, sides: [Side, Side], cols: [string, string], ter: Terrain, assault: boolean, onPhase: (i: number, last: boolean) => void, cult: Cult = 'west') {
     this.cult = cult;
     Object.assign(this, { cv, r, sides, cols, ter, assault, onPhase }); this.cv = cv; this.r = r; this.sides = sides; this.cols = cols; this.ter = ter; this.assault = assault; this.onPhase = onPhase; this.lanes = assault ? 1 : 3;
-    this.vis = Math.min(W, H * cv.width / cv.height); this.per = Math.max(25, Math.ceil((men(sides[0].units) + men(sides[1].units)) / (this.vis < 700 ? 135 : 190))); const R = rng(4);
+    this.vis = H * cv.width / cv.height; this.per = Math.max(25, Math.ceil((men(sides[0].units) + men(sides[1].units)) / (this.vis < 700 ? 135 : 190))); const R = rng(4);
     for (const s of [0, 1]) for (let sec = 0; sec < (assault ? 1 : 4); sec++) {
       // Każdy rodzaj wojska ma własny raster: koń zajmuje dwa razy więcej miejsca, więc jeździec oznacza więcej ludzi.
       const u = sides[s].units.filter(q => assault || q.s === sec), H0 = assault ? 430 : 140, cy = assault || sec === 3 ? 290 : 118 + sec * 172, dir = s ? 1 : -1, tight = sec === 3 ? .72 : 1; let back = 92 + (sec === 3 ? 300 : 0) + (assault && s ? 62 : 0);
@@ -31,7 +31,7 @@ export class BattleView {
   paint() {
     const c = this.bg = canvas(W * 1.6, H * 1.6), g = c.getContext('2d')!; g.scale(1.6, 1.6); const im = pic('b_' + this.ter); if (im) g.drawImage(im, 0, 0, W, H); else { g.fillStyle = '#7f8d4c'; g.fillRect(0, 0, W, H); }
     if (this.assault) { const k = (this.sides[1].fort ?? 0) < 1 ? 'log' : this.cult === 'isl' ? 'mud' : 'stone'; g.save(); g.scale(1 / 1.6, 1 / 1.6); tint(g, 'b_w_' + k, 'b_w_' + k + '_m', this.cols[1], 0, 0, 1600, 896); g.restore(); }
-    const vg = g.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, W * .62); vg.addColorStop(0, 'rgba(20,10,4,0)'); vg.addColorStop(1, 'rgba(20,10,4,.38)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    const vg = g.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, W * .62); vg.addColorStop(0, 'rgba(20,10,4,0)'); vg.addColorStop(1, 'rgba(20,10,4,.38)'); g.fillStyle = vg; if (this.vis <= W) g.fillRect(0, 0, W, H);
   }
   /** Przechodzi do następnej fazy: kto ginie, kto ucieka, dokąd idą szeregi. */
   step() {
@@ -53,7 +53,7 @@ export class BattleView {
     for (const a of this.shots) a.t += dt / a.d; this.shots = this.shots.filter(a => a.t < 1.25);
   }
   draw() {
-    const g = this.cv.getContext('2d')!, k = this.cv.width / this.vis, off = (W - this.vis) / 2; g.setTransform(k, 0, 0, k, -off * k, 0); g.drawImage(this.bg, 0, 0, W, H); const now = performance.now() / 1000, f = this.r.frames[Math.min(this.i, this.r.frames.length - 1)];
+    const g = this.cv.getContext('2d')!, k = this.cv.width / this.vis, off = (W - this.vis) / 2; g.setTransform(k, 0, 0, k, -off * k, 0); g.drawImage(this.bg, 0, 0, W, H); if (off < 0) for (const x of [0, W]) { g.save(); g.translate(x * 2, 0); g.scale(-1, 1); g.drawImage(this.bg, 0, 0, W, H); g.restore(); } const now = performance.now() / 1000, f = this.r.frames[Math.min(this.i, this.r.frames.length - 1)];
     const show = (q: Fig) => { const moving = Math.abs(q.x - q.hx) > 3 && !(f.phase === 'melee' && !q.flee) || q.flee, fight = !this.done && !q.flee && (f.phase === 'melee' && q.kind !== 'eng' && q.sec < 3 || f.phase === 'charge' && UNITS[q.t].charge >= 3) || (f.phase === 'fire' && UNITS[q.t].fire > 2), step = moving ? Math.floor(q.ph * 4) : 0, hit = fight ? [0, 1, 2, 1][Math.floor((now * 3 + q.ph * 9 + q.hy) % 4)] : 0; return sprite(q.t, this.cols[q.s], step, hit, (q.s === 1) !== q.flee); };
     const Z = this.assault ? .98 : 1; for (const q of this.figs) if (q.dead) { g.save(); g.translate(q.x, q.y); g.rotate((q.s ? 1 : -1) * Math.min(1, q.dead * 1.2) * 1.5); g.globalAlpha = q.dead > 1.2 ? .5 : .9; g.drawImage(sprite(q.t, this.cols[q.s], 0, 0, q.s === 1), -SPR / 2 * Z, -FOOT * Z, SPR * Z, SPR * Z); g.restore(); }
     for (const q of this.figs.filter(q => !q.dead && q.x > -60 && q.x < W + 60).sort((a, b) => a.y - b.y)) { g.fillStyle = 'rgba(24,14,8,.34)'; g.beginPath(); g.ellipse(q.x, q.y + 1, q.kind === 'cav' ? 24 : 11, 4.5, 0, 0, 7); g.fill(); g.drawImage(show(q), q.x - SPR / 2 * Z, q.y - FOOT * Z, SPR * Z, SPR * Z); }

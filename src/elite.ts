@@ -18,7 +18,7 @@ const E: D[] = [
   ['ven', 'xbow', 'Kusznicy okrętowi', 'Okrętowi', 14, 0, 7, 7, 62, 44, 3, 'Strzelcy z galer. Przebijają kolczugi.'],
   ['cas', 'light', 'Caballeros villanos', 'Villanos', 2, 10, 9, 8, 66, 44, 4, 'Konni osadnicy z pogranicza.'],
   ['egy', 'bow', 'Gwardia sudańska', 'Sudańska', 9, 1, 6, 6, 60, 36, 3, 'Łucznicy, którzy nie boją się zwarcia.'],
-  ['rum', 'harch', 'Gulamowie', 'Gulamowie', 8, 5, 8, 7, 64, 60, 5, 'Pancerni łucznicy konni sułtana.'],
+  ['rum', 'harch', 'Gulamowie', 'Gulamowie', 7, 5, 7, 7, 62, 60, 5, 'Pancerni łucznicy konni sułtana.'],
   ['pap', 'knight', 'Rycerze świętego Piotra', 'Piotrowi', 0, 17, 12, 12, 84, 76, 7, 'Wasale Stolicy Apostolskiej. Walczą z przekonania.'],
   ['sic', 'knight', 'Konnica z Apulii', 'Apulia', 0, 21, 13, 11, 76, 82, 7, 'Potomkowie wikingów w siodle.'],
   ['alm', 'spear', 'Falanga Lamtuna', 'Lamtuna', 1, 2, 8, 12, 76, 30, 3, 'Zwarta piechota pustyni z długimi włóczniami.'],
