@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Chorągwie: prototyp bitwy</title>
+<meta name="claude:search" content="Średniowieczna gra taktyczna czasu rzeczywistego w przeglądarce, po polsku. Gracz dowodzi armią polską lub krzyżacką widzianą z góry: rozstawia oddziały, wydaje rozkazy dotykiem lub myszą, oskrzydla i szarżuje. Czerwono-kremowa oprawa z chorągwiami. Prototyp bitwy w duchu strategii typu Total War.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>/*FONTS*/
+:root{color-scheme:dark;--red:#8e1722;--deep:#4d0c14;--cream:#fff4e6;--ink:#1c120d;--gold:#ffd45e;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#17130e;color:var(--cream);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#gl{pointer-events:none}
+h1,h2{font-family:"Grenze Gotisch","Alegreya Sans",serif;font-weight:700;line-height:1;margin:0}
+button{font:inherit;font-weight:700;color:var(--cream);background:#2a1a13;border:0;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:active{transform:translateY(1px)}button.on{background:var(--gold);color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.big{background:var(--cream);color:var(--red);font-size:20px;min-height:54px;padding:0 28px}
+#menu{position:fixed;inset:0 auto 0 0;width:min(46vw,480px);background:var(--red);padding:calc(20px + var(--t)) 28px calc(20px + var(--b)) calc(28px + var(--l));overflow-y:auto;display:flex;flex-direction:column;gap:14px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 12.5%,100% 25%,calc(100% - 22px) 37.5%,100% 50%,calc(100% - 22px) 62.5%,100% 75%,calc(100% - 22px) 87.5%,100% 100%,0 100%);padding-right:44px}
+#menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
+h1{font-size:clamp(46px,7vw,76px)}#menu p{margin:0;max-width:36ch}
+fieldset{border:0;padding:0;margin:0}legend{padding:0 0 4px;font-weight:700}
+.opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--deep);border-radius:6px;padding:3px}
+.opts input{position:absolute;opacity:0}.opts span{display:grid;place-items:center;min-height:44px;border-radius:4px;font-weight:700;cursor:pointer;text-align:center}
+.opts input:checked+span{background:var(--cream);color:var(--ink)}.opts input:focus-visible+span{outline:3px solid var(--gold)}
+#maphint{font-size:15px;padding-top:5px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#menu .row .quiet,#menu summary{background:none;padding:0;text-decoration:underline;text-underline-offset:3px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}details ul{margin:0;padding-left:18px;display:grid;gap:5px}
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}#hud button{pointer-events:auto}
+#top{display:flex;gap:6px;align-items:center;padding:calc(6px + var(--t)) calc(8px + var(--r)) 0 calc(8px + var(--l))}
+#power{flex:1;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;background:#1c120de0;border-radius:6px;height:44px;padding:0 12px}#bar{flex:1;height:12px;overflow:hidden;border-radius:2px}#pow{height:100%;border-right:2px solid var(--ink)}
+#time{display:flex;gap:6px}#hint{align-self:center;margin:8px 14px 0;background:var(--cream);color:var(--ink);padding:8px 16px;border-radius:6px;max-width:560px;text-align:center;font-weight:700}
+#bottom{margin-top:auto;padding:0 calc(8px + var(--r)) calc(6px + var(--b)) calc(8px + var(--l));display:grid;gap:6px}
+#info{font-weight:700;text-shadow:0 1px 3px #000,0 0 8px #000;padding-left:4px}
+.strip{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;width:fit-content;max-width:100%}.strip::-webkit-scrollbar{display:none}.strip>*{flex:none}
+#orders{display:flex;gap:5px}
+.card{width:58px;height:62px;min-height:0;padding:3px 0 0;display:grid;grid-template-columns:24px auto;justify-content:center;align-items:center;column-gap:2px;background:var(--fac);color:var(--facink);border:2px solid #1c120d;border-radius:5px;position:relative}
+.card svg{width:23px;height:23px}.card b{font-size:15px;line-height:1}.card small{grid-column:1/-1;font-size:13px;line-height:1}
+.mor{grid-column:1/-1;width:46px;height:5px;background:#1c120d;border-radius:1px;overflow:hidden}.mor s{display:block;height:100%}
+.card.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}#cards{padding:3px}.card.rout{background:#e9e4da;color:#1c120d;opacity:.75}.card.gone{opacity:.28}.card.fight::after{content:"";position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#ff5a43;border:1px solid #1c120d}
+#go{align-self:end;justify-self:end}#foot{display:flex;gap:8px;align-items:end;justify-content:space-between}
+#result,#leave{position:fixed;inset:0;overflow-y:auto;display:grid;place-items:center;background:#17100bb8;padding:16px}
+.sheet{background:var(--red);border-radius:10px;padding:24px;width:min(560px,100%);display:grid;gap:14px}.sheet h2{font-size:48px}.sheet p{margin:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:5px 4px;border-top:1px solid #ffffff38}th:first-child{text-align:left}tbody th{display:flex;gap:8px;align-items:center;font-weight:500}tbody svg{width:20px;height:20px;flex:none}
+@media(max-width:720px) and (orientation:portrait){#menu{width:auto;inset:auto 0 0 0;max-height:72%;padding:34px calc(20px + var(--r)) calc(18px + var(--b)) calc(20px + var(--l));gap:12px;clip-path:polygon(0 0,12.5% 18px,25% 0,37.5% 18px,50% 0,62.5% 18px,75% 0,87.5% 18px,100% 0,100% 100%,0 100%)}}
+@media(max-width:480px){#top{flex-wrap:wrap}#power{flex-basis:100%}#time{margin-left:auto}}
+@media(max-height:460px) and (orientation:landscape){#menu{gap:8px;width:54vw}h1{font-size:44px}.opts span{min-height:38px}.card{height:56px}}
+</style></head><body data-mode="menu">
+<canvas id="gl"></canvas><canvas id="ov" aria-label="Pole bitwy"></canvas>
+<main id="menu"><h1>Chorągwie</h1><p>Rozstaw wojsko, złam szyk wroga i zmuś go do ucieczki.</p>
+<fieldset><legend>Twoja armia</legend><div class="opts" id="o-side"></div></fieldset>
+<fieldset><legend>Pole bitwy</legend><div class="opts" id="o-map"></div><div id="maphint"></div></fieldset>
+<fieldset><legend>Przeciwnik</legend><div class="opts" id="o-lvl"></div></fieldset>
+<div class="row"><button class="big" id="start">Rozstaw armię</button><button class="quiet" id="snd"></button></div>
+<details><summary>Jak wygrywać</summary><ul><li>Włócznicy przodem do jazdy, nigdy bokiem.</li><li>Zwiąż wroga piechotą, a jazdą uderz z tyłu. Potem ją wycofaj i szarżuj jeszcze raz.</li><li>Ucieczka jest zaraźliwa. Złam jeden oddział, a sąsiedzi się zachwieją.</li><li>Ze wzgórza strzelasz dalej. Las chroni przed strzałami, błoto zatrzymuje szarżę.</li><li>Bieg męczy. Zmęczeni biją słabiej i szybciej pękają.</li><li>Na komputerze: prawy przycisk rysuje szyk, kółko przybliża, spacja to pauza.</li></ul></details></main>
+<div id="hud" hidden><div id="top"><div id="power"><span id="n0"></span><div id="bar"><div id="pow"></div></div><span id="n1"></span></div><div id="time"><button id="pause">Pauza</button><button id="spd" aria-label="Tempo gry">×1</button></div><button id="quit">Menu</button></div>
+<div id="hint" role="status" hidden></div>
+<div id="bottom"><div id="info"></div>
+<div class="strip"><button id="all">Wszyscy</button><button id="g-inf">Piechota</button><button id="g-mis">Strzelcy</button><button id="g-cav">Jazda</button><button id="add">Dodawaj</button></div>
+<div class="strip"><div id="orders" hidden><button id="run">Bieg</button><button id="line">Rysuj szyk</button><button id="stop">Stój</button><button id="fire">Ostrzał</button><button id="skir">Harce</button><button id="none">Odznacz</button></div></div>
+<div id="foot"><div class="strip" id="cards"></div><button class="big" id="go">Do boju</button></div></div></div>
+<div id="leave" hidden><div class="sheet"><h2>Przerwać bitwę?</h2><p>Postęp tej bitwy przepadnie.</p><div class="row"><button class="big" id="stay">Walcz dalej</button><button id="exit">Wyjdź do menu</button><button id="snd2"></button></div></div></div>
+<div id="result" hidden><div class="sheet"><h2 id="r-title"></h2><p id="r-sum"></p><table><thead><tr><th>Oddział</th><th>Przeżyło</th><th>Zabici wrogowie</th></tr></thead><tbody id="r-rows"></tbody></table><div class="row"><button class="big" id="again">Jeszcze raz</button><button id="tomenu">Menu</button></div></div></div>
+<div id="fail" class="sheet" style="position:fixed;inset:20px;margin:auto;height:fit-content" hidden><h2>Brak WebGL 2</h2><p>Ta przeglądarka nie obsługuje grafiki potrzebnej do gry. Zaktualizuj Chrome albo włącz akcelerację sprzętową.</p></div>
+<script type="module">/*JS*/</script></body></html>
