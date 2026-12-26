@@ -198,7 +198,7 @@ Ok. 120 na start: 40 historycznych, 80 losowych, wybieranych według sytuacji.
 | 1200-1300 | IV krucjata, Zakon Krzyżacki w Prusach, najazd Mongołów |
 | 1300-1530 | wojna stuletnia, czarna śmierć, unia Polski z Litwą, proch, Osmanowie, reformacja |
 
-Historyczne wydarzenia mają warunki, nie sztywne daty. Jeśli Prusy są już polskie i ochrzczone, Zakon się tam nie pojawi.
+Historyczne wydarzenia mają warunki, nie sztywne daty. Zakon i Złota Orda są osobnymi państwami, które wchodzą na mapę w XIII w. Zakon osiada na ziemiach niczyich albo dostaje nadanie od dużego sąsiada, ale nigdy nie zabiera ziemi graczowi.
 
 ## 9. Sztuczna inteligencja
 
@@ -213,10 +213,11 @@ Poziom trudności zmienia jakość decyzji. Dopiero „Legenda” daje AI premie
 
 ## 10. Technologia
 
-- **TypeScript + WebGL2**, Capacitor pakuje całość do APK. Minimum: Android 8.
+- **TypeScript + WebGL2**, mały własny projekt Android (WebView) pakuje całość do APK, bez dostępu do sieci. Minimum: Android 8.
 - **Trzy warstwy:** dane (JSON), zasady (bez grafiki), ekran. Zasady działają bez telefonu, więc da się nimi rozegrać setki kampanii.
 - **Determinizm:** to samo ziarno i te same decyzje dają ten sam wynik.
 - **Zapis:** automatyczny co turę, 5 miejsc ręcznych, numer wersji i konwersja starych zapisów.
+- **Grafika:** własne modele 3D renderowane wcześniej do obrazów (`tools/art3d`), na mapie i w bitwie barwione kolorem państwa.
 - **Wydajność:** tura AI poniżej 2 s, 60 klatek na mapie, APK poniżej 60 MB. Cel mierzony na Motoroli g56.
 - **Z prototypu bitwy** przechodzą: ikony, styl, czcionki, dźwięki, budowanie jednego pliku. Reszta trafia do archiwum.
 

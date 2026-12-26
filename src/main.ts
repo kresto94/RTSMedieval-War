@@ -481,6 +481,13 @@ function tap(x: number, y: number) {
   if (i < P.length) openProv(i); else closePanel();
 }
 ov.addEventListener('wheel', e => { if (screen === 'title') return; e.preventDefault(); fly = null; zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0014)); }, { passive: false });
+/** Przycisk „wstecz” w telefonie. Zwraca false, gdy nie ma czego zamknąć i można wyjść z gry. */
+function goBack() {
+  if (!$('battle').hidden) { document.querySelector<HTMLElement>('#battle [data-act=nofight], #battle [data-act=endbattle]')?.click(); return true; }
+  if (screen === 'title') return false; if (screen === 'pick') { $('back').click(); return true; }
+  if (!$('panel').hidden || army >= 0 || sel >= 0) closePanel(); else openMenu(); return true;
+}
+(window as unknown as { __back: () => boolean }).__back = goBack;
 addEventListener('keydown', e => { if (screen !== 'play') return; if (!$('battle').hidden) return; if (e.key === 'Escape') closePanel(); if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) next(); });
 
 // ---------- pętla ----------
