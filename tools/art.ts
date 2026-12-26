@@ -9,6 +9,7 @@ const src: Record<string, string> = {
   wydarzenia: `import{ARTS,eventScene}from'./src/evart.ts';for(const a of ARTS)add(eventScene(a),560,a)`,
   oblezenia: `import{siegeScene}from'./src/siegeart.ts';for(const [k,t] of [['glod','Głód'],['podkop','Podkop'],['wylom','Wyłom w murach']])add(siegeScene(k),560,t)`,
   krucjaty: `import{holyScene}from'./src/scenes.ts';add(holyScene('c'),560,'Obóz krucjaty');add(holyScene('j'),560,'Obóz dżihadu')`,
+  odkrycia: `import{loreScene}from'./src/loreart.ts';add(loreScene(),800,'Pracownia uczonych')`,
   zwykle: `import{drawSoldier}from'./src/soldiers.ts';import{UTS,UNITS}from'./src/battle.ts';for(const id of['pol','nor','byz','egy'])for(const t of UTS){const f=FACTIONS.find(q=>q.id===id),c=document.createElement('canvas'),big=['knight','light','harch','siege'].includes(t);c.width=260;c.height=280;const g=c.getContext('2d');g.scale(2,2);g.translate(big?58:60,132);g.scale(big?1.7:2.2,big?1.7:2.2);drawSoldier(g,t,f.color,.12,0);add(c,130,UNITS[t].name)}`,
 };
 const js = (await build({ stdin: { contents: `import{FACTIONS}from'./src/factions.ts';const add=(c,w,t)=>{const d=document.createElement('figure');c.style.width=w+'px';d.append(c);const q=document.createElement('figcaption');q.innerHTML=t;d.append(q);document.body.append(d)};` + src[process.argv[2]], resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm' })).outputFiles[0].text;

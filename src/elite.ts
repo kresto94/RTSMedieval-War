@@ -1,4 +1,5 @@
 // Formacje i ulepszenia właściwe jednemu państwu. Nazwy historyczne, liczby to wartości gry.
+import { TECH0, TECHS } from './techs.ts';
 import type { BT, UType } from './battle.ts';
 export type EId = `e_${string}`;
 type D = [f: string, base: BT, name: string, one: string, fire: number, charge: number, melee: number, def: number, mor: number, cost: number, up: number, hint: string];
@@ -58,4 +59,4 @@ export const UPS: Record<string, [Up, Up, Up]> = {
 };
 export const UP_COST = [240, 420, 650], UP_YEARS = 3;
 /** Dodatek do cechy oddziału o podstawie b. */
-export const bonus = (f: string, own: number[] | undefined, b: BT, s: SK) => { let t = 0; if (own) for (const i of own) { const q = UPS[f]?.[i]; if (q && q.s === s && q.b.includes(b)) t += q.v; } return t; };
+export const bonus = (f: string, own: number[] | undefined, b: BT, s: SK) => { let t = 0; if (own) for (const i of own) { const q = i >= TECH0 ? TECHS[i - TECH0]?.u : UPS[f]?.[i]; if (q && q.s === s && q.b.includes(b)) t += q.v; } return t; };

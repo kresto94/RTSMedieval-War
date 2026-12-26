@@ -4,11 +4,14 @@ import { FACTIONS } from './factions.ts';
 import { atWar, enemies, fac, grossIncome, key, lands, might, sendHome, type State } from './game.ts';
 import { deed, kin, rule, wedAns } from './people.ts';
 import { blocked } from './siege.ts';
+import { gain } from './tech.ts';
 import { P } from './world.ts';
-export interface Dip { ally: Record<string, number>; trade: Record<string, number>; pass: Record<string, number>; lord: Record<string, string>; since: Record<string, number>; mem: Record<string, [why: string, v: number][]>; aggr: Record<string, number>; score: Record<string, number>; call: Record<string, string>; trib: { from: string; to: string; g: number; until: number }[]; coal: Record<string, string[]>; offers: Offer[]; news: string[]; ap: number; aim: Record<string, { p: number; y: number } | undefined>; hard: number }
+export interface Dip { wit?: Record<string, number>; ally: Record<string, number>; trade: Record<string, number>; pass: Record<string, number>; lord: Record<string, string>; since: Record<string, number>; mem: Record<string, [why: string, v: number][]>; aggr: Record<string, number>; score: Record<string, number>; call: Record<string, string>; trib: { from: string; to: string; g: number; until: number }[]; coal: Record<string, string[]>; offers: Offer[]; news: string[]; ap: number; aim: Record<string, { p: number; y: number } | undefined>; hard: number }
 export type Offer = { f: string; k: 'ally' | 'trade' | 'pass' | 'peace' | 'call' | 'coal' | 'vassal' | 'wed'; term?: Term; foe?: string };
 export type Term = 'white' | 'demand' | 'pay' | 'vassal';
 export const newDip = (hard = 1): Dip => ({ ally: {}, trade: {}, pass: {}, lord: {}, since: {}, mem: {}, aggr: Object.fromEntries(FACTIONS.map(f => [f.id, 0])), score: {}, call: {}, trib: [], coal: {}, offers: [], news: [], ap: AP, aim: {}, hard });
+/** Jakość planowania państwa: 0 łatwy, 3 legenda. Wpis wit służy tylko pomiarom. */
+export const witOf = (s: State, f: string) => s.dip.wit?.[f] ?? s.dip.hard;
 export const AP = 3, LEVELS = ['Łatwy', 'Zwykły', 'Trudny', 'Legenda'];
 const GOAL_NAMES: Record<string, string> = { pol: 'Szczecin,Gdańsk,Truso,Halicz', hre: 'Rzym,Florencja,Genua,Prowansja', fra: 'Brugia,Angers,Bordeaux,Tuluza,Prowansja,Caen', eng: 'Gwynedd,Deheubarth,Edynburg,Perth,Inverness,Dublin,Limerick,Ulster', sco: 'York,Orkady,Ulster', den: 'Obodrzyci,Gotlandia,Estonia,Szczecin,Gdańsk', nor: 'Ulster,Dublin,Inverness,Limerick', swe: 'Finlandia,Estonia,Gotlandia', hun: 'Chorwacja,Serbia,Halicz', rus: 'Połock,Halicz,Step Połowiecki', byz: 'Nicea,Ikonium,Ankara,Antiochia,Serbia', ven: 'Chorwacja,Dyrrachium,Korynt,Kreta', cas: 'Toledo,Saragossa,Walencja,Sewilla,Barcelona', egy: 'Jerozolima,Damaszek,Tyr,Aleppo,Antiochia', rum: 'Konstantynopol,Adrianopol,Trapezunt,Antiochia,Gruzja', pap: 'Florencja', sic: 'Dyrrachium,Tunis,Benewent', alm: 'Sewilla,Bidżaja,Tunis,Walencja,Toledo', wal: 'Nottingham', ire: 'Ulster' };
 /** Ziemie, do których państwo rości prawa poza własnymi z 1080 r. */
@@ -39,7 +42,7 @@ export function opinionWhy(s: State, a: string, b: string): [string, number][] {
   const want = s.owner.filter((o, i) => o === b && P[i].owner !== a && GOALS[a].has(i)).length; if (want) w.push(['mamy roszczenia', -Math.min(16, want * 5)]);
   if (allied(s, a, b)) w.push(['sojusz', 35]); if (trading(s, a, b)) w.push(['handel', 10]); if (D(s).lord[a] === b) w.push(['nasz senior', 5]); if (D(s).lord[b] === a) w.push(['nasz wasal', 25]); if (atWar(s, a, b)) w.push(['wojna', -50]);
   const ag = Math.round((D(s).aggr[b] ?? 0) * (near ? .7 : .35)); if (ag > 1) w.push(['podboje', -ag]); if (!atWar(s, a, b) && enemies(s, a).some(e => atWar(s, b, e))) w.push(['wspólny wróg', 20]);
-  { const v = rule(s, b, 'dip') - 5; if (v) w.push([v > 0 ? 'zręczny władca' : 'szorstki władca', v]); } if (kin(s, a, b)) w.push(['więzy krwi', 14]); if (cursed(s, b) && !cursed(s, a) && isCat(a)) w.push(['klątwa', -15]);
+  { const v = rule(s, b, 'dip') - 5; if (v) w.push([v > 0 ? 'zręczny władca' : 'szorstki władca', v]); } { const v = gain(s, b, 'fame'); if (v) w.push(['sława dworu', v]); } if (kin(s, a, b)) w.push(['więzy krwi', 14]); if (cursed(s, b) && !cursed(s, a) && isCat(a)) w.push(['klątwa', -15]);
   for (const [n, v] of D(s).mem[a + '>' + b] ?? []) if (Math.abs(v) >= 1) w.push([n, Math.round(v)]); return w;
 }
 export const opinion = (s: State, a: string, b: string) => Math.max(-100, Math.min(100, opinionWhy(s, a, b).reduce((t, q) => t + q[1], 0)));

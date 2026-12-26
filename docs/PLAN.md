@@ -107,7 +107,7 @@ Jedna waluta (grzywny) i trzy wielkości: ludność, żywność, niepokój.
 - **Towary (10):** zboże, sól, futra, bursztyn, wełna, wino, żelazo, srebro, jedwab, korzenie.
 - **Wydatki:** żołd, dwór, budowa, trybuty. Dług powyżej rocznego dochodu powoduje dezercje i bunty.
 - **Budynki (12, po 3 poziomy):** folwark, targ, port, kopalnia, koszary, stajnie, łucznicy, mury, świątynia, kancelaria, warsztat oblężniczy, uniwersytet.
-- **Rozwój:** 30 odkryć w trzech gałęziach: wojna, gospodarka, państwo. Tempo zależy od uniwersytetów i sąsiadów, którzy już coś odkryli.
+- **Rozwój:** 30 odkryć w trzech gałęziach: wojna, gospodarka, państwo. Tempo zależy od uniwersytetów i sąsiadów, którzy już coś odkryli. Gotowe: `src/techs.ts` i `src/tech.ts`.
 
 **Hamulec śnieżnej kuli:** każda prowincja ponad pojemność administracji podnosi niepokój i koszt dworu, a sąsiedzi tworzą koalicje.
 
