@@ -23,4 +23,10 @@ npm run check
 - `archiwum/bitwa-rts`: porzucony prototyp bitwy w czasie rzeczywistym.
 
 ## Grafika
-Wszystkie widoki, portrety, wojska, miasta i ornamenty rysuje kod gry (`src/paint.ts`, `src/scenes.ts`, `src/rulers.ts`, `src/soldiers.ts`, `src/theme.ts`). Arkusze poglądowe tworzy `node tools/art.ts` i leżą w `grafika/`.
+Miasta, wojska, okręty, portrety, stolice, wydarzenia i pola bitew to własne rendery 3D. Skrypty Blendera leżą w `tools/art3d/`, a gotowe obrazy w `assets/`. `npm run build` wkłada je do jednego pliku `dist/index.html`. Barwę państwa nakłada gra, na podstawie masek. Arkusze poglądowe są w `grafika/3d/`, poprzednia grafika rysowana kodem w `archiwum/grafika-2d/`.
+
+- Ukształtowanie terenu: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen/Tilezen). Dane m.in.: ArcticDEM; offene Daten Österreichs, DGM; Copernicus EU-DEM, Unia Europejska; ETOPO1, NOAA; © Kartverket; © Environment Agency 2015; 3DEP, GMTED2010 i SRTM, USGS.
+- Sylwetki i twarze: modele bazowe [MakeHuman](http://www.makehumancommunity.org/), CC0.
+
+## Historia
+Co sprawdzono, a co jest uproszczeniem: `docs/HISTORIA.md`.

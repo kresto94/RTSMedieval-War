@@ -1,8 +1,8 @@
 // Możni: rody, wierność, żądania, długi, dzielnice książąt i wojny domowe. Bez DOM.
 import { FACTIONS } from './factions.ts';
 import { deploy, men, pickTac, REG, type Unit } from './battle.ts';
-import { assault, besieger, chance, culture, fac, foesAt, garMax, isCapital, lands, march, NAMES, power, reach, roll, type State } from './game.ts';
-import { addAggr, say } from './diplo.ts';
+import { assault, atWar, SEA_RANGE, type Army, besieger, chance, culture, fac, foesAt, garMax, isCapital, lands, march, NAMES, power, reach, roll, type State } from './game.ts';
+import { access, addAggr, neighbours, opinion, remember, say } from './diplo.ts';
 import * as C from './people.ts';
 import { gain } from './tech.ts';
 import { loyBy } from './faith.ts';
@@ -16,11 +16,11 @@ export const LAWS: Record<Law, [string, string]> = {
 export interface House { id: number; f: string; head: string; born: number; seat: number; amb: number; mem: number; favor: number; secret: boolean; mute: number }
 export type AskKind = 'land' | 'tax' | 'gold' | 'heir';
 export interface Ask { h: number; k: AskKind; i?: number; who?: number }
-export interface Civil { y: number; by: number[]; who?: number; name: string }
+export interface Civil { y: number; by: number[]; who?: number; name: string; /** Obce państwo, które opłaca buntowników. */ pat?: string }
 export interface Nob { law: Record<string, Law>; will: Record<string, number>; h: House[]; hold: Record<number, { k: 'h' | 'p'; id: number }>; ask: Ask | null; plot: Record<string, { y: number; by: number[] }>; war: Record<string, Civil>; reb: Record<number, string>; vow: { t: number; y: number } | null; nid: number }
 export const NO_NOB = (): Nob => ({ law: {}, will: {}, h: [], hold: {}, ask: null, plot: {}, war: {}, reb: {}, vow: null, nid: 1 });
 export const GOLD_ASK = 120, GIFT = 80, SPY = 40, LAW_COST = 300, BUYOUT = 150, ANGRY = 34;
-const LAW0: Record<string, Law> = { pol: 'sen', rus: 'sen', hre: 'elek', den: 'elek', nor: 'elek', swe: 'elek', wal: 'elek', ire: 'elek', rum: 'elek', alm: 'elek', ven: 'wyb', pap: 'wyb' };
+const LAW0: Record<string, Law> = { pol: 'sen', rus: 'sen', hre: 'elek', den: 'elek', nor: 'elek', swe: 'elek', wal: 'elek', ire: 'elek', rum: 'elek', alm: 'elek', ven: 'wyb', pap: 'wyb', zak: 'wyb', mon: 'elek', sco: 'elek' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), pick = <T>(r: () => number, l: T[]) => l[Math.floor(r() * l.length)];
 
 // ---------- odczyt ----------
@@ -98,15 +98,26 @@ export function seize(s: State, i: number) {
   s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.rq = s.rq.filter(q => q.p !== i); s.unrest[i] = 0; s.gar[i] = Math.round(garMax(s, i) * .5); if (f === s.player) s.log.push(`${P[i].name} pada. Miasto trzymają teraz buntownicy.`);
 }
 /** Rok armii buntowników: szturm, bitwa z osłabionym wojskiem, oblężenie albo obrona własnych miast. */
+export const BACK = 150;
+/** Kto może poprzeć bunt: obcy, bez sojuszu, z powodem do niechęci. */
+export function backBlock(s: State, f: string, q: string): string { const w = s.nob.war[f]; if (!w) return 'nie ma tam buntu'; if (w.pat) return w.pat === q ? 'już ich popierasz' : `popiera ich już ktoś inny: ${fac(w.pat)!.name}`; if (q === f || access(s, q, f)) return 'to Twój sprzymierzeniec'; return s.gold[q] < BACK ? 'za mało grzywien' : ''; }
+export function back(s: State, f: string, q: string) {
+  if (backBlock(s, f, q)) return false; const w = s.nob.war[f], a = s.armies.find(z => !z.f && z.reb === f), l = rebels(s, f); if (!a && !l.length) return false; s.gold[q] -= BACK; w.pat = q; const u: Unit[] = Array.from({ length: 4 }, (_, k) => ({ t: (['spear', 'bow', 'light', 'axe'] as const)[k], n: REG, x: 1, s: 1 }));
+  if (a) a.units = deploy([...a.units, ...u]); else s.armies.push({ id: s.nextId++, f: '', reb: f, at: l[0], units: deploy(u), name: w.name, skill: 2, mp: 0, tac: 'mur', siege: null }); remember(s, f, q, 'poparcie buntu', -30); if (f === s.player) s.log.push(`${fac(q)!.name} płaci buntownikom i przysyła im cztery oddziały.`); else if (q !== s.player) say(s, `${fac(q)!.name} popiera buntowników. Bunt trwa w państwie: ${fac(f)!.name}.`); return true;
+}
+/** Szuka protektora wśród sąsiadów i wrogów. */
+function patron(s: State, r: () => number, f: string) { if (s.nob.war[f].pat || r() > .35) return; const q = FACTIONS.map(z => z.id).filter(z => z !== s.player && z !== 'pap' && lands(s, z).length && s.gold[z] > BACK * 2.5 && (neighbours(s, f).has(z) || atWar(s, z, f)) && opinion(s, z, f) < -8 && !backBlock(s, f, z)).sort((a, b) => opinion(s, a, f) - opinion(s, b, f))[0]; if (q) back(s, f, q); }
+/** Bez drogi lądem buntownicy wsiadają na kupieckie statki i lądują pod innym portem. */
+function sail(s: State, r: () => number, a: Army, f: string) { if (!P[a.at].port || s.owner[a.at] || r() > .4) return; const to = P[a.at].sea.filter(([i, km]) => km <= SEA_RANGE && s.owner[i] === f && !isCapital(s, i) && !foesAt(s, '', i).length && men(a.units) > s.gar[i] * 1.2).sort((x, y) => s.fort[x[0]] - s.fort[y[0]])[0]; if (!to) return; a.at = to[0]; a.siege = 0; a.mp = 0; if (f === s.player) s.log.push(`Buntownicy lądują z morza: ${P[to[0]].name}.`); }
 function rebelYear(s: State, r: () => number, f: string) {
   const l = rebels(s, f); for (const a of s.armies.filter(q => !q.f && q.reb === f)) {
     if (a.units.length < 3 + l.length * 2 && r() < .6) a.units = deploy([...a.units, { t: r() < .5 ? 'spear' : 'levy', n: REG, x: 0, s: 1 }]);
     if (a.siege !== null) { if (a.siege && chance(s, a, null, a.at, false, 30) > .7) assault(s, a); continue; } const p = power(a.units), local = (i: number) => power(foesAt(s, '', i).flatMap(q => q.units)), g = [...reach(s, a)].filter(([i, q]) => q.sea === undefined && (s.owner[i] === f || s.nob.reb[i] === f));
     const hit = g.filter(([i, q]) => q.kind === 'fight' && s.owner[i] !== '' && local(i) * 1.2 < p || q.kind === 'fight' && s.nob.reb[i] === f && local(i) * 1.1 < p)[0]; if (hit) { march(s, a, hit[0]); continue; }
-    const town = g.filter(([i, q]) => q.kind === 'siege' && men(a.units) > s.gar[i] * 1.2 && Math.max(0, ...P[i].adj.map(local)) < p * 1.1).sort((x, y) => s.fort[x[0]] - s.fort[y[0]] - (s.unrest[x[0]] - s.unrest[y[0]]) / 20)[0]; if (town && s.year > s.nob.war[f].y) march(s, a, town[0]);
+    const town = g.filter(([i, q]) => q.kind === 'siege' && men(a.units) > s.gar[i] * 1.2 && Math.max(0, ...P[i].adj.map(local)) < p * 1.1).sort((x, y) => s.fort[x[0]] - s.fort[y[0]] - (s.unrest[x[0]] - s.unrest[y[0]]) / 20)[0]; if (town && s.year > s.nob.war[f].y) march(s, a, town[0]); else if (!town && s.year > s.nob.war[f].y) sail(s, r, a, f);
   }
 }
-function depose(s: State, r: () => number, f: string, who: number | undefined, name: string) { enlist(s, f); for (const i of rebels(s, f)) if (!s.owner[i]) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(6, h.mem + 25); delete s.nob.war[f]; delete s.nob.plot[f]; s.tax[f] = Math.min(1, s.tax[f]); C.usurp(s, r, f, who, name); }
+function depose(s: State, r: () => number, f: string, who: number | undefined, name: string) { const pat = s.nob.war[f]?.pat; if (pat) { remember(s, f, pat, 'pomógł zdobyć tron', 55); if (pat === s.player) s.log.push(`${fac(f)!.name}: popierany przez Ciebie pretendent zdobywa tron i pamięta, komu go zawdzięcza.`); } enlist(s, f); for (const i of rebels(s, f)) if (!s.owner[i]) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(6, h.mem + 25); delete s.nob.war[f]; delete s.nob.plot[f]; s.tax[f] = Math.min(1, s.tax[f]); C.usurp(s, r, f, who, name); }
 export function revolt(s: State, r: () => number, f: string, by: House[]) {
   const l = lands(s, f), me = f === s.player, p = claimant(s, f), name = p ? p.name : by[0].head, ids = by.map(h => h.id); delete s.nob.plot[f]; if (me) s.nob.ask = null;
   if (l.length < 4) { if (r() < .5) { depose(s, r, f, p?.id, name); if (me) s.log.push(`Przewrót pałacowy. Tron bierze ${C.rulerName(s, f)}. Grasz dalej jako nowy władca.`); } else { crush(s, by); if (me) s.log.push('Przewrót się nie udał. Spiskowcy tracą głowy.'); } return; }
@@ -128,7 +139,7 @@ function civilYear(s: State, r: () => number, f: string) {
   const w = s.nob.war[f], me = f === s.player, l = rebels(s, f), n = s.year - w.y; if (!l.length) { crush(s, w.by.flatMap(id => house(s, id) ?? [])); delete s.nob.war[f]; const p = C.person(s, w.who); if (p && p.f === f && s.court.king[f] !== p.id) C.die(s, r, p, ' po klęsce buntu'); if (me) s.log.push('Wojna domowa wygrana. Buntownicy rozbici.'); else say(s, `${fac(f)!.name}: władca pokonuje buntowników.`); return; }
   if (r() < peril(s, f)) { depose(s, r, f, w.who, w.name); if (me) s.log.push(`Przegrywasz wojnę domową. Tron bierze ${C.rulerName(s, f)}. Grasz dalej jako nowy władca.`); else say(s, `${fac(f)!.name}: buntownicy sadzają na tronie nowego władcę, ${C.rulerName(s, f)}.`); return; }
   if (n >= 7) { for (const i of l) delete s.nob.reb[i]; delete s.nob.war[f]; if (me) s.log.push(`Koniec wojny domowej. Odpadają na stałe: ${l.map(i => P[i].name).join(', ')}.`); return; }
-  rebelYear(s, r, f); if (s.nob.war[f] !== w) return;
+  patron(s, r, f); rebelYear(s, r, f); if (s.nob.war[f] !== w) return;
   if (n >= 1 && r() < .2) { const c = [...new Set(l.flatMap(i => P[i].adj))].filter(i => s.owner[i] === f && !isCapital(s, i) && s.unrest[i] > 24 && !besieger(s, i) && !s.armies.some(a => a.f === f && a.at === i)); if (c.length) { const i = pick(r, c); s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.rq = s.rq.filter(q => q.p !== i); s.unrest[i] = 0; s.gar[i] = garMax(s, i); if (me) s.log.push(`${P[i].name} przechodzi na stronę buntowników.`); } }
 }
 

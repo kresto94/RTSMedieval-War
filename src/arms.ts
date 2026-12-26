@@ -30,6 +30,8 @@ export const ARMS: Record<string, Arms> = {
   alm: { bg: K, ch: [['star-formation', W, 50, 56, 74]] },
   wal: { bg: G, shapes: [['M50 0h50v58h-50zM0 58h50v62h-50z', R]], ch: [['lion', R, 27, 32, 38], ['lion', G, 73, 32, 38], ['lion', G, 30, 78, 34], ['lion', R, 70, 78, 34]] },
   ire: { bg: '#146b3a', ch: [['harp', G, 50, 55, 76]] },
+  zak: { bg: W, shapes: [['M43 0h14v46h43v14h-43v60h-14v-60h-43v-14h43z', K]] },
+  mon: { bg: '#23407e', shapes: [['M50 14a40 40 0 1 0 .1 0zM50 22a32 32 0 1 1-.1 0z', G]], ch: [['trident', G, 50, 56, 50, undefined, -135]] },
   none: { bg: '#8d8371', shapes: [['M0 0L100 120V96L20 0Z', '#a89d88']] },
 };
 let uid = 0;

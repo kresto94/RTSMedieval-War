@@ -25,4 +25,4 @@ export function textures() {
 }
 export function theme(id: string, color: string) { const s = document.documentElement.style; s.setProperty('--orn', `url(${ornament(CULT[id] ?? 'west', color)})`); s.setProperty('--own', color); s.setProperty('--glow', rgba(color, .35)); }
 /** Pas z widokiem kraju nad nagłówkiem panelu. */
-export const vista = (id: string, color: string) => `<div class="vista" style="background-image:url(${sceneImg(id, color)})"></div><div class="orn" style="background-image:url(${ornament(CULT[id], color)})"></div>`;
+export const vista = (id: string, color: string) => `<div class="vista" style="background-image:url(${sceneImg(id)})"></div><div class="orn" style="background-image:url(${ornament(CULT[id], color)})"></div>`;
