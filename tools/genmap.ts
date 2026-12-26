@@ -53,8 +53,10 @@ const cities = RAW.map((r, q) => {
   for (const [a, b] of [[x, y], ...(r[11] ? r[11].split(';').map(s => proj(...s.split(',').map(Number) as [number, number])) : [])]) { const k = (b / C | 0) * GW + (a / C | 0); dist[k] = 0; id[k] = q; push(0, k); }
   return [x, y];
 });
+/** Ręczna korekta zasięgu: większa liczba to mniejsza prowincja. */
+const SLOW: Record<string, number> = { Wenecja: 1.9, Aleppo: 1.55, Damaszek: 1.2, Antiochia: 1.25 }, slow = RAW.map(r => SLOW[r[0]] ?? 1);
 const LIMIT = 185; // w komórkach kosztu: ok. 460 km po równinie
-while (heap.length) { const [d, k] = pop(); if (d > dist[k] || d > LIMIT) continue; const i = k % GW, j = k / GW | 0; for (const [a, b, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; const n = y * GW + x, e = d + cost[n] * w; if (e < dist[n]) { dist[n] = e; id[n] = id[k]; push(e, n); } } }
+while (heap.length) { const [d, k] = pop(); if (d > dist[k] || d > LIMIT) continue; const i = k % GW, j = k / GW | 0; for (const [a, b, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; const n = y * GW + x, e = d + cost[n] * w * slow[id[k]]; if (e < dist[n]) { dist[n] = e; id[n] = id[k]; push(e, n); } } }
 // 255 = morze, 254 = dzicz (ląd poza grą)
 const g = new Uint8Array(N); for (let k = 0; k < N; k++) g[k] = !land[k] ? 255 : id[k] < 0 || dist[k] > LIMIT ? 254 : id[k];
 { // usuń drobne plamy, dzicz też

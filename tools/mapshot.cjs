@@ -1,0 +1,3 @@
+// Zdjęcie mapy z gry: node tools/mapshot.cjs <plik.png> <x> <y> <zoom> [szer] [wys]
+const { chromium } = require('playwright'); const [, , out, x, y, z, w = 1200, h = 900] = process.argv;
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 }); p.on('pageerror', e => console.log('BLAD', e.message)); await p.goto('file://' + process.cwd() + '/dist/index.html'); await p.waitForTimeout(300); await p.click('#new'); await p.click('#start'); await p.waitForTimeout(1200); await p.evaluate(([x, y, z]) => { __g.cam.x = x; __g.cam.y = y; __g.cam.z = z; __g.redraw(); }, [+x, +y, +z]); await p.waitForTimeout(900); await p.screenshot({ path: out }); await b.close(); })();

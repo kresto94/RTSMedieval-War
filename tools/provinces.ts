@@ -10,9 +10,9 @@ Kolonia|6.96|50.94|hre|p|cat|560|4|0|3|żelazo
 Metz|6.17|49.12|hre|h|cat|380|3|0|2|żelazo
 Goslar|10.43|51.91|hre|h|cat|440|3|0|3|srebro
 Hamburg|9.99|53.55|hre|w|cat|260|2|1|1|sól
-Augsburg|10.4|48.37|hre|h|cat|420|3|0|2|wełna
+Augsburg|10.4|48.37|hre|h|cat|420|3|0|2|wełna|11.4,47.0
 Ratyzbona|12.10|49.01|hre|f|cat|400|3|0|2|sól
-Wiedeń|15.6|47.9|hre|m|cat|230|3|0|1|żelazo
+Wiedeń|15.6|47.9|hre|m|cat|230|3|0|1|żelazo|14.1,46.75
 Praga|14.42|50.08|hre|h|cat|380|4|0|2|srebro
 Mediolan|9.19|45.46|hre|p|cat|720|5|0|3|wełna
 Paryż|2.35|48.85|fra|p|cat|620|5|0|2|zboże
@@ -108,7 +108,7 @@ Połock|28.6|55.4||f|ort|140|2|0|2|futra
 Halicz|24.4|49.2||h|ort|150|3|0|1|sól
 Wołoszczyzna|26.2|44.8||p|ort|130|3|0|0|zboże
 Step Połowiecki|36.0|48.2||s|pag|120|2|1|0|wełna|34.2,45.4
-Chorwacja|16.3|44.6||m|cat|160|2|1|1|srebro
+Chorwacja|16.3|44.6||m|cat|160|2|1|1|srebro|14.0,45.35
 Serbia|20.4|43.5||m|ort|150|2|0|1|srebro
 Florencja|11.2|43.7||h|cat|480|4|1|2|wełna
 Genua|8.9|44.5||m|cat|220|2|1|3|jedwab|9.1,42.2;9.0,40.1

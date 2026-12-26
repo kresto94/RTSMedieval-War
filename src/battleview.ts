@@ -5,7 +5,7 @@ import { brush } from './scenes.ts';
 import { shade, sprite, SPR, FOOT } from './soldiers.ts';
 import { rng } from './rng.ts';
 import type { Terrain } from './world.ts';
-interface Fig { s: number; t: UT; sec: number; x: number; y: number; ox: number; oy: number; hx: number; hy: number; dead: number; flee: boolean; ph: number; kind: string }
+interface Fig { s: number; t: UT; sec: number; w: number; x: number; y: number; ox: number; oy: number; hx: number; hy: number; dead: number; flee: boolean; ph: number; kind: string }
 interface Shot { x0: number; y0: number; x1: number; y1: number; t: number; d: number }
 const GROUND: Record<Terrain, [string, string]> = { p: ['#a9bd63', '#96ad52'], s: ['#d2c069', '#c2ae58'], d: ['#e3c98d', '#d4b775'], h: ['#b3b265', '#a09f55'], f: ['#86a35a', '#75924c'], w: ['#8aa77c', '#6f9285'], m: ['#aaa596', '#969182'] };
 export const PHASE = { start: 'Wojska stają w szyku', fire: 'Ostrzał', charge: 'Szarża', melee: 'Zwarcie', rout: 'Pościg' };
@@ -17,9 +17,13 @@ export class BattleView {
     Object.assign(this, { cv, r, sides, cols, ter, assault, onPhase }); this.cv = cv; this.r = r; this.sides = sides; this.cols = cols; this.ter = ter; this.assault = assault; this.onPhase = onPhase; this.lanes = assault ? 1 : 3;
     this.vis = Math.min(W, H * cv.width / cv.height); this.per = Math.max(25, Math.ceil((men(sides[0].units) + men(sides[1].units)) / 330)); const R = rng(4);
     for (const s of [0, 1]) for (let sec = 0; sec < (assault ? 1 : 4); sec++) {
-      const u = sides[s].units.filter(q => assault || q.s === sec), rank: Record<string, number> = { cav: 0, inf: 1, mis: 2, eng: 3 }, list = u.flatMap(q => Array.from({ length: Math.max(1, Math.round(q.n / this.per)) }, () => q.t)).sort((a, b) => rank[UNITS[a].kind] - rank[UNITS[b].kind]);
-      const rows = assault ? 12 : 6, dy = assault ? 36 : 23, cy = assault ? 290 : sec === 3 ? 290 : 118 + sec * 172;
-      list.forEach((t, k) => { const c = Math.floor(k / rows), inCol = Math.min(rows, list.length - c * rows), back = 92 + (sec === 3 ? 300 : 0), dx = sec === 3 ? 17 : 26, x = W / 2 + (s ? 1 : -1) * (back + (assault && s ? 62 : 0) + c * dx), y = cy + (k % rows - (inCol - 1) / 2) * dy; const f: Fig = { s, t, sec, x, y, ox: x + (s ? 1 : -1) * 150, oy: y, hx: x + (R() - .5) * 6, hy: y + (R() - .5) * 5, dead: 0, flee: false, ph: R(), kind: UNITS[t].kind }; f.x = f.ox; this.figs.push(f); });
+      // Każdy rodzaj wojska ma własny raster: koń zajmuje dwa razy więcej miejsca, więc jeździec oznacza więcej ludzi.
+      const u = sides[s].units.filter(q => assault || q.s === sec), H0 = assault ? 430 : 140, cy = assault || sec === 3 ? 290 : 118 + sec * 172, dir = s ? 1 : -1, tight = sec === 3 ? .72 : 1; let back = 92 + (sec === 3 ? 300 : 0) + (assault && s ? 62 : 0);
+      for (const kind of ['cav', 'inf', 'mis', 'eng']) {
+        const cav = kind === 'cav', wt = this.per * (cav ? 1.8 : kind === 'eng' ? 2 : 1), dy = cav ? 35 : kind === 'eng' ? 44 : assault ? 36 : 23, dx = (cav ? 47 : kind === 'eng' ? 44 : 26) * tight, rows = Math.max(1, Math.floor(H0 / dy)), list = u.filter(q => UNITS[q.t].kind === kind).sort((a, b) => a.t < b.t ? -1 : 1).flatMap(q => Array.from({ length: Math.max(1, Math.round(q.n / wt)) }, () => q.t)); if (!list.length) continue; if (cav) back += 12;
+        list.forEach((t, k) => { const c = Math.floor(k / rows), inCol = Math.min(rows, list.length - c * rows), x = W / 2 + dir * (back + c * dx), y = cy + (k % rows - (inCol - 1) / 2) * dy + (cav && c % 2 ? dy * .5 - dy / 4 : 0), f: Fig = { s, t, sec, w: wt, x: x + dir * 150, y, ox: x + dir * 150, oy: y, hx: x + (R() - .5) * (cav ? 12 : 6), hy: y + (R() - .5) * 5, dead: 0, flee: false, ph: R(), kind }; this.figs.push(f); });
+        back += Math.ceil(list.length / rows) * dx + (cav ? 4 : 0);
+      }
     }
     this.paint(); this.step();
   }
@@ -38,8 +42,8 @@ export class BattleView {
   /** Przechodzi do następnej fazy: kto ginie, kto ucieka, dokąd idą szeregi. */
   step() {
     this.i++; const f = this.r.frames[this.i]; if (!f) { this.done = true; return; } this.clock = 0; const lastOne = this.i === this.r.frames.length - 1;
-    for (const e of f.ev) { const m = /^(\d):odwód wspiera (.+)$/.exec(e); if (m) { const to = m[2].startsWith('lewe') ? 0 : m[2] === 'środek' ? 1 : 2, s = +m[1]; let k = 0; for (const q of this.figs) if (q.s === s && q.sec === 3 && !q.dead) { q.sec = to; q.hx = W / 2 + (s ? 1 : -1) * (70 + (k / 6 | 0) * 22); q.hy = 118 + to * 172 + (k % 6 - 2.5) * 23; k++; } } }
-    for (const s of [0, 1]) f.c[s].forEach((c, sec) => { const live = this.figs.filter(q => q.s === s && q.sec === sec && !q.dead && !q.flee); if (f.phase === 'rout') return; const want = Math.round(c.men / this.per); let kill = live.length - want; if (c.out && sec < 3) { kill = Math.round(live.length * .25); } if (sec === 3 && c.out) return; for (let k = 0; k < kill && live.length; k++) live.splice(Math.floor((k * 7.3 + this.i * 3.1) % live.length), 1)[0].dead = .01 + (k % 9) * .07; if (c.out) for (const q of live) q.flee = true; });
+    for (const e of f.ev) { const m = /^(\d):odwód wspiera (.+)$/.exec(e); if (m) { const to = m[2].startsWith('lewe') ? 0 : m[2] === 'środek' ? 1 : 2, s = +m[1]; let k = 0; for (const q of this.figs) if (q.s === s && q.sec === 3 && !q.dead) { q.sec = to; q.hx = W / 2 + (s ? 1 : -1) * (70 + (k / 5 | 0) * (q.kind === 'cav' ? 44 : 24)); q.hy = 118 + to * 172 + (k % 5 - 2) * 29; k++; } } }
+    for (const s of [0, 1]) f.c[s].forEach((c, sec) => { const live = this.figs.filter(q => q.s === s && q.sec === sec && !q.dead && !q.flee); if (f.phase === 'rout') return; let over = live.reduce((a, q) => a + q.w, 0) - c.men, kill = 0; for (const q of live) { if (over < q.w * .5) break; over -= q.w; kill++; } if (c.out && sec < 3) { kill = Math.round(live.length * .25); } if (sec === 3 && c.out) return; for (let k = 0; k < kill && live.length; k++) live.splice(Math.floor((k * 7.3 + this.i * 3.1) % live.length), 1)[0].dead = .01 + (k % 9) * .07; if (c.out) for (const q of live) q.flee = true; });
     if (f.phase === 'rout' || lastOne) { const L = 1 - this.r.win, all = this.figs.filter(q => q.s === L && !q.dead); if (f.phase === 'rout') all.forEach((q, k) => { if (k % 5 === 0) q.dead = .3 + (k % 7) * .1; else q.flee = true; }); else if (!this.r.held) for (const q of all) q.flee = true; }
     if (f.phase === 'fire') for (const q of this.figs) if (!q.dead && !q.flee && UNITS[q.t].fire > 2) { const foes = this.figs.filter(z => z.s !== q.s && !z.flee && (z.sec === q.sec || q.sec === 3)); const z = foes[Math.floor(q.ph * foes.length)]; if (z) this.shots.push({ x0: q.x, y0: q.y - 24, x1: z.x + (q.ph - .5) * 30, y1: z.y - 12, t: -q.ph * .5, d: .75 }); }
     this.onPhase(this.i, lastOne);
