@@ -1,7 +1,10 @@
 // Mapa w WebGL2: morze, pergamin, barwy państw, rzeki, ozdoby i granice. Przerysowywana tylko po zmianie.
 import earcut from 'earcut';
+import { canvas, grad, soft } from './paint.ts';
+import { brush } from './scenes.ts';
 import { CELL, GRID, MAP, P, SEA, unpack, WILD } from './world.ts';
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.3);return fract((p.x+p.y)*p.x*19.);}
+float ns(vec2 p);float fb(vec2 p){return ns(p)*.5+ns(p*2.1+7.)*.27+ns(p*4.3+3.)*.15+ns(p*9.1)*.08;}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
 const HEAD = '#version 300 es\nprecision highp float;\n', CAM = 'uniform vec4 cam;vec4 pr(vec2 p){return vec4((p-cam.xy)*cam.zw,0.,1.);}';
 const SRC = {
@@ -10,9 +13,9 @@ const SRC = {
     float wv=ns(vec2(w.x*.010,w.y*.055)+ns(w*.008)*3.);k+=.035*smoothstep(.62,.75,wv);for(float i=1.;i<4.;i++){float r=i*15.;k=mix(k,vec3(.62,.79,.78),(.42-.11*i)*(1.-smoothstep(1.2,2.6+.7/z,abs(c-r))));}
     vec2 e=min(w,sz-w);k*=smoothstep(-260.,60.,min(e.x,e.y))*.55+.45;o=vec4(k*(.96+.08*ns(w*.35)),1.);}`],
   land: [`in vec2 a;in float i;${CAM}out vec2 w;flat out float id;void main(){w=a;id=i;gl_Position=pr(a);}`,
-    `in vec2 w;flat in float id;uniform sampler2D d,pal;uniform vec2 sz;uniform float sel;out vec4 o;${NOISE}void main(){vec4 t=texture(d,w/sz)*255.*2.;float n=ns(w*.02)*.5+ns(w*.09)*.3+ns(w*.5)*.2;vec3 v=vec3(.93,.865,.70)*(.88+.20*n);
+    `in vec2 w;flat in float id;uniform sampler2D d,pal;uniform vec2 sz;uniform float sel;out vec4 o;${NOISE}void main(){vec4 t=texture(d,w/sz)*255.*2.;float n=ns(w*.02)*.5+ns(w*.09)*.3+ns(w*.5)*.2;float h0=fb(w*.011),h1=fb(w*.011+vec2(.045,.055)),rl=clamp((h0-h1)*5.2,-1.,1.);float ny=w.y/sz.y;vec3 bio=mix(mix(vec3(.70,.74,.56),vec3(.80,.77,.54),smoothstep(.15,.5,ny)),vec3(.93,.80,.55),smoothstep(.62,.86,ny));vec3 v=mix(vec3(.92,.85,.68),bio,.55)*(.86+.22*n)*(1.+.26*rl);
     vec4 p=texelFetch(pal,ivec2(int(id+.5),0),0);if(id>253.){o=vec4(v*vec3(.80,.79,.76),1.);return;}
-    float edge=exp(-t.b/26.);float q=p.a*(.56+.40*edge);vec3 c=mix(v,p.rgb*(.80+.34*n),q);c*=1.-.16*exp(-t.g/9.);if(abs(id-sel)<.5)c=mix(c,vec3(1.,.96,.80),.38);o=vec4(c,1.);}`],
+    float edge=exp(-t.b/26.);float q=p.a*(.56+.40*edge);vec3 c=mix(v,p.rgb*(.76+.34*n)*(1.+.30*rl),q);c=mix(c,c*vec3(1.08,1.02,.90),.5);c*=1.-.16*exp(-t.g/9.);if(abs(id-sel)<.5)c=mix(c,vec3(1.,.96,.80),.38);o=vec4(c,1.);}`],
   line: [`in vec2 a;in vec2 n;in vec4 c;in float s;${CAM}uniform float z;out vec4 k;void main(){k=c;gl_Position=pr(a+n*s/z);}`, `in vec4 k;out vec4 o;void main(){o=vec4(k.rgb*k.a,k.a);}`],
   deco: [`in vec2 a;in vec4 p;${CAM}out vec2 u;void main(){u=(a*.5+.5+p.zw)/vec2(3.,7.);gl_Position=pr(p.xy+a*vec2(32.,32.));}`, `in vec2 u;uniform sampler2D t;uniform float al;out vec4 o;void main(){o=texture(t,u)*al;}`],
 } as const;
@@ -96,24 +99,20 @@ export class View {
 }
 const LINE: [string, number][] = [['a', 2], ['n', 2], ['c', 4], ['s', 1]];
 
-/** Rysunki piórkiem: góry, wzgórza, bór, las, wydmy, palmy, trawy. Po 3 warianty. */
+/** Malowane ozdoby mapy: góry, wzgórza, bór, las, wydmy, palmy, trawy. Po 3 warianty. */
 export function decoAtlas() {
-  const S = 128, c = document.createElement('canvas'); c.width = 3 * S; c.height = 7 * S; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
-  const INK = '#33241a', path = (p: number[], f?: string, w = 3.4, cl = false) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (cl || f) g.closePath(); if (f) { g.fillStyle = f; g.fill(); } if (w) { g.lineWidth = w; g.strokeStyle = INK; g.stroke(); } };
-  const quad = (p: number[], w = 3.4) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.lineWidth = w; g.strokeStyle = INK; g.stroke(); };
+  const S = 128, c = canvas(3 * S, 7 * S), g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
   for (let t = 0; t < 7; t++) for (let v = 0; v < 3; v++) {
-    g.save(); g.beginPath(); g.rect(v * S, t * S, S, S); g.clip(); g.translate(v * S, t * S);
-    if (t === 0) for (const [x, y, h, w] of [[[40, 104, 56, 34], [78, 108, 82, 42]], [[64, 108, 88, 46]], [[82, 104, 54, 32], [48, 108, 74, 40]]][v]) {
-      const L = [x - w, y, x - w * .55, y - h * .42, x - w * .3, y - h * .55, x, y - h], Rr = [x + w * .26, y - h * .62, x + w * .5, y - h * .4, x + w, y];
-      path([...L, ...Rr], '#efe4cb', 0); path([x, y - h, ...Rr, x + w * .18, y, x + w * .05, y - h * .35, x + w * .14, y - h * .6], '#8b7a68', 0); path([x - w * .2, y - h * .72, x, y - h, x + w * .18, y - h * .73, x + w * .04, y - h * .64, x - w * .06, y - h * .7], '#fffdf6', 0);
-      path([...L, ...Rr], undefined, 3.6); for (let q = 0; q < 3; q++) path([x + w * (.12 + q * .2), y - h * (.68 - q * .2), x + w * (.05 + q * .2), y - h * (.28 - q * .1)], undefined, 2);
-    }
-    if (t === 1) for (const [x, y, w] of [[[44, 84, 30], [80, 98, 34]], [[64, 92, 40]], [[82, 82, 28], [46, 98, 34]]][v]) { g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y - w * 1.25, x + w, y); g.fillStyle = 'rgba(240,226,190,.75)'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke(); for (let q = 1; q < 4; q++) path([x + w * (.25 + q * .14), y - w * (.5 - q * .11), x + w * (.2 + q * .14), y - w * (.26 - q * .05)], undefined, 1.8); }
-    if (t === 2) for (const [x, y, h] of [[[46, 96, 50], [78, 104, 58]], [[64, 104, 62], [92, 92, 40]], [[38, 100, 46], [70, 104, 60], [98, 98, 42]]][v]) { path([x, y, x, y + 8], undefined, 4); path([x, y - h, x + h * .30, y - h * .45, x + h * .17, y - h * .45, x + h * .36, y, x - h * .36, y, x - h * .17, y - h * .45, x - h * .30, y - h * .45], '#5d7a4e', 3); path([x, y - h, x + h * .30, y - h * .45, x + h * .17, y - h * .45, x + h * .36, y, x + h * .05, y], '#3c5638', 0); }
-    if (t === 3) for (const [x, y, r] of [[[46, 78, 19], [80, 84, 23]], [[64, 80, 25]], [[42, 84, 21], [84, 76, 18]]][v]) { path([x, y + r * .6, x, y + r + 12], undefined, 4.5); g.beginPath(); for (let a = 0; a < 7; a++) { const q = a / 7 * 6.283; g.moveTo(x + Math.cos(q) * r * .6 + r * .5, y + Math.sin(q) * r * .55); g.arc(x + Math.cos(q) * r * .6, y + Math.sin(q) * r * .55, r * .5, 0, 7); } g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#7f9a55'; g.fill(); g.beginPath(); g.arc(x + r * .3, y + r * .25, r * .55, 0, 7); g.fillStyle = '#587342'; g.fill(); }
-    if (t === 4) { const m = v * 7; quad([18, 84 + m / 2, 44, 58, 70, 84 + m / 2, 86, 72, 108, 86], 2.6); quad([44 + m, 104, 66 + m, 86, 88 + m, 104], 2.2); }
-    if (t === 5) for (const [x, y, h] of [[[64, 104, 54]], [[50, 104, 46], [80, 104, 58]], [[70, 104, 48]]][v]) { quad([x, y, x + 6, y - h * .5, x + 2, y - h], 4); for (const [a, b] of [[-24, 6], [-20, -12], [2, -18], [22, -12], [26, 6]]) { g.beginPath(); g.moveTo(x + 2, y - h); g.quadraticCurveTo(x + 2 + a * .6, y - h - 14 + b * .4, x + 2 + a, y - h + b); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2.6; g.strokeStyle = '#6f8f45'; g.stroke(); } }
-    if (t === 6) for (const x of [38 + v * 4, 62, 88 - v * 5]) for (const a of [-7, 0, 7]) path([x, 92, x + a, 76 - (a ? 0 : 5)], undefined, 2.4);
+    const b = brush(g, t * 7 + v + 2), R = b.R; g.save(); g.beginPath(); g.rect(v * S, t * S, S, S); g.clip(); g.translate(v * S, t * S);
+    if (t === 0) for (const [x, y, h, w] of [[[40, 104, 56, 36], [78, 108, 84, 44]], [[64, 108, 90, 48]], [[84, 104, 56, 34], [48, 108, 76, 42]]][v]) { soft(g, x + 8, y, w * 1.1, 9, '#1c0f06', .55); const jag = (s: number) => Array.from({ length: 7 }, (_, i) => { const k = (i + 1) / 7; return [x + s * w * k + (R() - .5) * 5, y - h * (1 - k) ** 1.150 + (R() - .5) * 4]; }), L = jag(-1), r = jag(1), m = jag(.16), face = (p: number[][], f: string | CanvasGradient) => { g.beginPath(); g.moveTo(x, y - h); for (const q of p) g.lineTo(q[0], q[1]); g.closePath(); g.fillStyle = f; g.fill(); };
+      g.save(); g.shadowColor = 'rgba(28,14,6,.9)'; g.shadowBlur = 3; face([...L, [x + w, y], ...r.slice().reverse()], grad(g, 0, y - h, 0, y, [[0, '#d8ccb8'], [.5, '#b3a48e'], [1, '#93866a']])); g.restore(); face([...r, ...m.slice().reverse()], grad(g, 0, y - h, 0, y, [[0, '#6f6660'], [1, '#6c6350']])); face([[x - w * .34, y - h * .62], [x - w * .2, y - h * .66], [x - w * .1, y - h * .52], [x + w * .03, y - h * .66]], '#fffdf6'); face([[x + w * .03, y - h * .66], [x + w * .16, y - h * .58], [x + w * .3, y - h * .66]], '#bcc6d6');
+      for (let i = 0; i < 26; i++) { const k = .3 + R() * .68, s = R() * 2 - 1, a = x + s * w * k * .85, q = y - h * (1 - k) ** 1.150 + 3; g.strokeStyle = s > .1 ? 'rgba(30,22,18,.45)' : 'rgba(96,78,58,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(a, q); g.lineTo(a + s * 5, Math.min(y, q + 6 + R() * 8)); g.stroke(); } }
+    if (t === 1) for (const [x, y, w] of [[[44, 84, 30], [80, 98, 34]], [[64, 92, 40]], [[82, 82, 28], [46, 98, 34]]][v]) { const p = new Path2D(`M${x - w} ${y}C${x - w * .5} ${y - w * .5} ${x - w * .3} ${y - w * .72} ${x} ${y - w * .7}C${x + w * .4} ${y - w * .66} ${x + w * .6} ${y - w * .3} ${x + w} ${y}Z`); g.fillStyle = grad(g, x - w, y - w, x + w, y, [[0, 'rgba(255,246,214,.95)'], [.45, 'rgba(190,172,112,.75)'], [1, 'rgba(70,54,26,.85)']]); g.fill(p); g.lineWidth = 1.500; g.strokeStyle = 'rgba(48,30,14,.7)'; g.stroke(new Path2D(`M${x - w} ${y}C${x - w * .5} ${y - w * .5} ${x - w * .3} ${y - w * .72} ${x} ${y - w * .7}C${x + w * .4} ${y - w * .66} ${x + w * .6} ${y - w * .3} ${x + w} ${y}`)); }
+    if (t === 2) for (const [x, y, h] of [[[46, 96, 56], [80, 106, 64]], [[60, 104, 70], [94, 96, 46]], [[34, 98, 50], [66, 106, 66], [98, 100, 48]]][v]) { soft(g, x + 5, y, h * .32, 5, '#160d06', .6); b.pine(x, y, h, '#4a6a48'); }
+    if (t === 3) for (const [x, y, h] of [[[44, 100, 58], [84, 110, 66]], [[64, 110, 74]], [[42, 108, 62], [86, 98, 54]]][v]) { soft(g, x + 5, y, h * .36, 5, '#160d06', .6); b.oak(x, y, h, '#66823f'); }
+    if (t === 4) { const m = v * 7; for (const [x, y, w] of [[36 + m, 84, 28], [84 - m, 78, 24], [66 + m, 104, 30]]) { const p = new Path2D(`M${x - w} ${y}C${x - w * .4} ${y - w * .2} ${x - w * .1} ${y - w * .6} ${x + w * .2} ${y - w * .55}C${x + w * .3} ${y - w * .2} ${x + w * .6} ${y - 2} ${x + w} ${y}Z`); g.fillStyle = grad(g, x - w, 0, x + w, 0, [[0, 'rgba(255,240,200,.1)'], [.55, 'rgba(255,240,200,.9)'], [.62, 'rgba(150,104,52,.75)'], [1, 'rgba(150,104,52,.05)']]); g.fill(p); } }
+    if (t === 5) for (const [x, y, h] of [[[64, 108, 66]], [[48, 106, 54], [82, 108, 66]], [[70, 106, 60]]][v]) { soft(g, x + 5, y, h * .3, 5, '#160d06', .5); b.palm(x, y, h); }
+    if (t === 6) for (const x of [38 + v * 4, 62, 88 - v * 5]) for (let k = 0; k < 9; k++) { const a = (k - 4) * 2.600; g.strokeStyle = k % 2 ? 'rgba(92,92,38,.95)' : 'rgba(214,196,110,.95)'; g.lineWidth = 1.700; g.beginPath(); g.moveTo(x + a * .3, 94); g.quadraticCurveTo(x + a * .5, 84, x + a, 74 + Math.abs(a) * .5); g.stroke(); }
     g.restore();
   }
   return c;

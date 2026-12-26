@@ -21,3 +21,6 @@ npm run check
 - Figury herbów i ikony: [Game-icons.net](https://game-icons.net/), CC BY 3.0. Pola i układ herbów, miasta oraz ozdoby mapy są własne.
 - Kroje pisma: Grenze Gotisch, Alegreya Sans (SIL OFL).
 - `archiwum/bitwa-rts`: porzucony prototyp bitwy w czasie rzeczywistym.
+
+## Grafika
+Wszystkie widoki, portrety, wojska, miasta i ornamenty rysuje kod gry (`src/paint.ts`, `src/scenes.ts`, `src/rulers.ts`, `src/soldiers.ts`, `src/theme.ts`). Arkusze poglądowe tworzy `node tools/art.ts` i leżą w `grafika/`.
