@@ -2,12 +2,13 @@
 Lista narastająca. Pozycja znika dopiero po naprawie albo po świadomej decyzji opisanej niżej.
 
 ## Zostało
-1. Zbudować i podpisać plik APK. Dostęp do `dl.google.com` już jest. Brakuje zgody na pobranie Android SDK i przyjęcie licencji Google.
+1. Test na telefonie: czy APK się instaluje i uruchamia, czy zapis gry zostaje po zamknięciu i czy działa przycisk „wstecz”.
 2. Test na telefonie: płynność mapy i bitew (cel: 60 klatek na Motoroli g56) oraz czas wczytania cięższej grafiki.
 3. Test na telefonie: brzmienie muzyki i jej wpływ na płynność w bitwie.
 4. Test na telefonie: tempo odkryć, szanse w oblężeniach, wpływ pogody i trudność poziomów w odczuciu gracza.
 
 ## Załatwione w tej partii
+- Podpisany plik APK (projekt w `android/`, klucz poza repozytorium).
 - Grafika: miasta, wojska, stolice, portrety, wydarzenia i pola bitew to rendery 3D.
 - Balans w 200 kampaniach po 100 lat: pierwsze miejsce zajmują Kastylia (23%), Cesarstwo (20%), Bizancjum (19%), Francja (13%), Anglia (10%), Egipt (8%), Polska i Węgry (po 3%).
 - Unikalne formacje wygrywają ze zwykłym odpowiednikiem w ok. 60-80% bitew (było 57-89%).

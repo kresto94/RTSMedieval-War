@@ -30,3 +30,13 @@ Miasta, wojska, okręty, portrety, stolice, wydarzenia i pola bitew to własne r
 
 ## Historia
 Co sprawdzono, a co jest uproszczeniem: `docs/HISTORIA.md`.
+
+## Budowanie APK
+Potrzebne: JDK 17+, Gradle 8.14, Android SDK 36 (`ANDROID_HOME`).
+
+```
+node tools/build.mjs
+cd android && gradle assembleRelease
+```
+
+Bez zmiennej `CHORAGWIE_KLUCZ` powstaje plik niepodpisany. Zmienna wskazuje plik z polami `plik`, `alias` i `haslo`, a klucz leży obok niego. Klucza nie wolno wrzucać do repozytorium.
