@@ -108,9 +108,9 @@ def helmet(k,E,v,cu,plume=None,hr=None):
 SC=np.unique(np.concatenate([F[k] for k in pick('body',lambda c,b:c[1]>7.35)]))
 HAIRS=pick('body',lambda c,b:c[1]>6.7 and (c[1]>7.75 or c[2]<.35 and abs(c[0])<.9))
 BRD=pick('body',lambda c,b:6.05<c[1]<6.85 and c[2]>.45 and not(abs(c[0])<.25 and 6.5<c[1]<6.72))
-def skirt(v,E,z1,mat,off,rng,amp=.02,ride=False,z0=None):
+def skirt(v,E,z1,mat,off,rng,amp=.02,ride=False,z0=None,gap=None):
     from portrait import drape
-    hip=(E['upperleg01.L'][0]+E['upperleg01.R'][0])/2;z0=z0 or hip[2]+.16;t=v[TID];q=(t[:,2]>z1-.02)&(t[:,2]<z0+.03)&(np.abs(t[:,0]-hip[0])<.45);return drape(t[q],(hip[0],hip[1]),z0,z1,.10 if not ride else .5,off,mat,9,amp,16,96,rng,gap2=.35 if not ride else 1.2,thick=.006,flare=.03)
+    hip=(E['upperleg01.L'][0]+E['upperleg01.R'][0])/2;z0=z0 or hip[2]+.16;t=v[TID];q=(t[:,2]>z1-.02)&(t[:,2]<z0+.03)&(np.abs(t[:,0]-hip[0])<.45);return drape(t[q],(hip[0],hip[1]),z0,z1,gap or (.10 if not ride else .5),off,mat,9,amp,16,96,rng,gap2=gap or (.35 if not ride else 1.2),thick=.006,flare=.03)
 ARMS=('shoulder01','upperarm','lowerarm','wrist','finger','metacarpal')
 TORS=pick('helper-tights',lambda c,b:not b.startswith(('foot','toe')));TID=np.unique(np.concatenate([F[k] for k in pick('helper-tights',lambda c,b:not b.startswith(ARMS[1:]))]))
 TOP=pick('helper-tights',lambda c,b:not b.startswith(('upperleg','lowerleg','foot','toe')) or c[1]>.2);LEG=pick('helper-tights',lambda c,b:b.startswith(('upperleg','lowerleg','root','pelvis','spine05')) and c[1]<.9)
@@ -197,6 +197,7 @@ CUOF=dict(pol='slav',hre='west',fra='west',eng='west',sco='celt',den='nord',nor=
 BASE=dict(e_zak='knight',e_mon='harch',e_pol='knight',e_hre='knight',e_fra='knight',e_eng='spear',e_sco='spear',e_den='axe',e_nor='spear',e_swe='axe',e_hun='harch',e_rus='harch',e_byz='axe',e_ven='xbow',e_cas='light',e_egy='bow',e_rum='harch',e_pap='knight',e_sic='knight',e_alm='spear',e_wal='bow',e_ire='axe')
 def figure(t,cu,fr,KX=None):
     """Buduje postać w początku układu, twarzą w -y."""
+    if t=='civ':from folk import civil;return civil(cu,fr,KX)
     K={**KIT.get(t,{}),**(KX or {})};b=BASE.get(t,t);cu=CUOF.get(t[2:],cu) if t in KIT else cu;isl=cu=='isl';rng=np.random.default_rng(K.get('seed',7));cav=b in('light','harch','knight')
     if b=='siege':engine(fr)
     else:

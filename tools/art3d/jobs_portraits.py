@@ -16,4 +16,12 @@ for i,(a,age) in enumerate([('a',44),('a',52),('o',62),('o',71)]):
 R=dict(pol=('slav',37,'circlet'),hre=('west',30,'crown'),fra=('west',28,'crown'),eng=('west',52,'crown'),sco=('celt',49,'crown'),den=('nord',37,'crown'),nor=('nord',30,'circlet'),swe=('nord',35,'circlet'),hun=('slav',34,'crown'),rus=('rus',50,'fur'),byz=('byz',74,'crown'),ven=('ital',45,'corno'),cas=('west',40,'crown'),egy=('isl',51,'crown'),rum=('isl',40,'turban'),pap=('ital',60,'tiara'),sic=('ital',63,'circlet'),alm=('isl',58,'turban'),wal=('celt',38,'circlet'),ire=('celt',60,'circlet'))
 for i,(f,(cu,age,hat)) in enumerate(R.items()):J.append(dict(id='r_'+f,cu=cu,age=age,sex=0,seed=50+i,hat=hat,**({'col':['#f1e8d6','#a3202e']} if f=='pap' else {})))
 J+=[dict(id='r_zak',cu='west',age=47,sex=0,seed=72,hat='none',col=['#efe9dc','#1d1a18']),dict(id='r_mon',cu='rus',age=44,sex=0,seed=73,hat='fur',col=['#23407e','#d9a336'])]
+# Kobiety: w każdej kulturze inne rysy, barwy i nakrycia głowy, żeby sąsiednie dwory się nie powtarzały.
+FS=['open','wimple','braids','crownbraid','veil','cap','loose'];CU=list(H)
+for j in J:
+    if not j['sex']:continue
+    q=CU.index(j['cu']);k='fa0 fa1 fa2 fo0 fa0c fk0 fk0c'.split().index(j['id'].split('_')[1]);j['seed']=100+q*13+k*5+q*k
+    if j['age']<13:continue
+    L=dict(isl=['open','veil','wimple','wimple','open'],byz=['cap','open','veil','wimple','crownbraid']).get(j['cu']) or [['braids','loose','open','cap'],['open','cap','crownbraid','braids'],['wimple','veil','wimple','open'],['wimple','veil','veil','wimple'],['open','braids','loose','braids']][k][q%4:q%4+1]*5
+    j['fs']=L[k]
 json.dump(J,open(sys.argv[1],'w'));print(len(J))

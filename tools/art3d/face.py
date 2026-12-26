@@ -10,6 +10,16 @@ TYPES=[
  {'head/head-diamond':.8,'*cheek/@-cheek-bones-incr':1.,'nose/nose-greek-incr':.6,'chin/chin-height-incr':.6,'chin/chin-jaw-drop-incr':.4,'mouth/mouth-scale-horiz-incr':.4,'*eyes/@-eye-corner2-up':.5},
  {'head/head-rectangular':.5,'chin/chin-prognathism-incr':.6,'nose/nose-width2-incr':.7,'nose/nose-flaring-incr':.5,'nose/nose-hump-incr':.4,'mouth/mouth-angles-down':.4,'*eyes/@-eye-bag-incr':.3,'forehead/forehead-scale-vert-incr':.4},
  {'head/head-triangular':.6,'chin/chin-prominent-decr':.4,'nose/nose-point-width-incr':.7,'nose/nose-scale-vert-decr':.4,'*cheek/@-cheek-trans-down':.5,'*eyes/@-eye-corner2-down':.5,'mouth/mouth-scale-horiz-incr':.3}]
+# Typy kobiece: pełne wartości, bez cech, które robią z twarzy męską.
+FTYPES=[
+ {'head/head-oval':.9,'*cheek/@-cheek-bones-incr':.8,'nose/nose-scale-horiz-decr':.5,'chin/chin-width-decr':.5,'*eyes/@-eye-corner2-up':.6,'mouth/mouth-upperlip-volume-incr':.5},
+ {'head/head-round':1.,'*cheek/@-cheek-volume-incr':1.,'nose/nose-point-up':.8,'nose/nose-scale-vert-decr':.5,'chin/chin-height-decr':.5,'mouth/mouth-scale-horiz-decr':.3},
+ {'head/head-rectangular':.6,'nose/nose-hump-incr':.8,'nose/nose-scale-vert-incr':.6,'nose/nose-scale-depth-incr':.5,'mouth/mouth-scale-horiz-incr':.5,'mouth/mouth-upperlip-volume-decr':.4,'*cheek/@-cheek-volume-decr':.5},
+ {'head/head-invertedtriangular':.9,'chin/chin-width-decr':.9,'*eyes/@-eye-scale-incr':.6,'*eyes/@-eye-trans-out':.4,'nose/nose-point-up':.5,'nose/nose-width3-decr':.5,'forehead/forehead-scale-vert-incr':.5},
+ {'head/head-square':.6,'chin/chin-width-incr':.4,'mouth/mouth-lowerlip-volume-incr':.9,'mouth/mouth-upperlip-volume-incr':.8,'nose/nose-width2-incr':.4,'*eyes/@-eye-corner2-down':.5,'mouth/mouth-scale-horiz-incr':.3},
+ {'head/head-diamond':.9,'*cheek/@-cheek-bones-incr':1.1,'nose/nose-greek-incr':.7,'*eyes/@-eye-trans-in':.3,'chin/chin-height-incr':.4,'mouth/mouth-cupidsbow-incr':.6,'*eyes/@-eye-corner2-up':.8},
+ {'head/head-oval':.5,'head/head-fat-incr':.8,'neck/neck-double-incr':.4,'nose/nose-volume-incr':.6,'nose/nose-width3-incr':.4,'*cheek/@-cheek-trans-down':.4,'mouth/mouth-scale-horiz-decr':.4,'*eyes/@-eye-scale-decr':.25},
+ {'head/head-scale-vert-incr':.6,'head/head-fat-decr':.6,'nose/nose-curve-concave':.8,'nose/nose-scale-vert-incr':.4,'chin/chin-prominent-incr':.4,'mouth/mouth-trans-down':.3,'forehead/forehead-temple-incr':.4}]
 W='expression/units/caucasian/'
 MOOD=[
  {'eyebrows-left-down':.55,'eyebrows-right-down':.55,'mouth-compression':.35,'nose-compression':.15},                      # surowy
@@ -22,22 +32,23 @@ MOOD=[
 def features(rng,seed,sex,age):
     U=lambda a,b:float(rng.uniform(a,b));e={}
     def put(n,k):e[n]=e.get(n,0)+k
-    kid=.35 if age<13 else .7 if age<19 else 1.;fem=.55 if sex else 1.;a=seed%8;b=int(rng.integers(8))
-    for t,k in((TYPES[a],1.),(TYPES[b],.45)):
+    kid=.35 if age<13 else .7 if age<19 else 1.;fem=.78 if sex else 1.;TY=FTYPES if sex else TYPES;a=seed%8;b=int(rng.integers(8))
+    for t,k in((TY[a],1.),(TY[b],.35 if sex else .45)):
         for n,q in t.items():put(n,q*k*kid*fem*U(.8,1.1))
     for g,x,y,k in(('nose/nose-','hump-incr','hump-decr',.3),('nose/nose-','scale-horiz-incr','scale-horiz-decr',.4),('nose/nose-','trans-up','trans-down',.3),('mouth/mouth-','trans-up','trans-down',.3),('mouth/mouth-','scale-horiz-incr','scale-horiz-decr',.4),('mouth/mouth-','cupidsbow-incr','cupidsbow-decr',.5),('chin/chin-','height-incr','height-decr',.4),('forehead/forehead-','scale-vert-incr','scale-vert-decr',.4),('forehead/forehead-','temple-incr','temple-decr',.4),('eyebrows/eyebrows-','angle-up','angle-down',.5),('head/head-','scale-horiz-incr','scale-horiz-decr',.4)):
         q=U(-k,k)*kid;put(g+(x if q>0 else y),abs(q))
+    if sex:e['eyebrows/eyebrows-angle-up']=0.;e['eyebrows/eyebrows-angle-down']=U(.1,.5)
     for x,y,k in(('trans-in','trans-out',.35),('trans-up','trans-down',.25),('eyefold-down','eyefold-up',.5)):q=U(-k,k)*kid;put('*eyes/@-eye-'+(x if q>0 else y),abs(q))
     for n in('l','r'):put(f'eyes/{n}-eye-height1-incr',U(0,.2));put(f'cheek/{n}-cheek-volume-incr',U(0,.15)*kid)    # lekka asymetria
-    if sex:put('mouth/mouth-lowerlip-volume-incr',U(.2,.6)*kid);put('mouth/mouth-upperlip-volume-incr',U(.1,.5)*kid);put('*eyes/@-eye-scale-incr',U(.05,.25))
-    md=MOOD[[0,1,2,3,4,6,3,0][(seed//2+a)%8] if sex else [0,1,5,2,4,6,3,0][(seed//2+a)%8]] if age>=13 else MOOD[[3,2,4][seed%3]]
-    for n,q in md.items():put(W+n,q*U(.85,1.15))
+    if sex:put('mouth/mouth-lowerlip-volume-incr',U(.2,.6)*kid);put('mouth/mouth-upperlip-volume-incr',U(.1,.5)*kid);put('*eyes/@-eye-scale-incr',U(.15,.40));put('neck/neck-scale-horiz-decr',.9);put('neck/neck-scale-depth-decr',.6);put('neck/neck-scale-vert-incr',.5*kid);put('eyebrows/eyebrows-trans-up',U(.1,.5));put('chin/chin-prognathism-decr',.35);put('chin/chin-width-decr',.45*kid);put('chin/chin-prominent-decr',.25);put('head/head-scale-horiz-decr',.25*kid);put('nose/nose-scale-depth-decr',.25);put('nose/nose-scale-horiz-decr',.25);put('*cheek/@-cheek-bones-incr',.25*kid)
+    md=MOOD[[3,1,2,3,4,1,3,2][(seed//2+a)%8] if sex else [0,1,5,2,4,6,3,0][(seed//2+a)%8]] if age>=13 else MOOD[[3,2,4][seed%3]]
+    for n,q in md.items():put(W+n,q*U(.85,1.15)*(.65 if sex else 1))
     return e
-def skin(c,age,rough=.46):
+def skin(c,age,rough=.46,sc=None):
     """Skóra: plamki, rumieniec, cień zarostu, zmarszczki czoła i pory."""
     s=N('skin');h=lin(c);n=s.noise(26,9,.7);r=s.ramp(n,0,[(.28,c),(.70,c)]);r.color_ramp.elements[0].color=(h[0]*.74,h[1]*.58,h[2]*.52,1);r.color_ramp.elements[1].color=(min(1,h[0]*1.06),min(1,h[1]*1.05),min(1,h[2]*1.05),1);cur=(r,0)
     f=s.noise(260,3,.5);fr=s.ramp(f,0,[(.60,0.),(.72,.30 if age>45 else .16)]);mx=s.n('ShaderNodeMix',data_type='RGBA');mx.inputs[7].default_value=(h[0]*.45,h[1]*.28,h[2]*.20,1);s.l(fr,0,mx,0);s.l(cur[0],cur[1],mx,6);cur=(mx,2)
-    for at,k,col in(('red',.95,(h[0]*.78,h[1]*.34,h[2]*.32,1)),('sock',.50,(h[0]*.50,h[1]*.34,h[2]*.34,1)),('stub',.62,(h[0]*.30,h[1]*.27,h[2]*.27,1))):
+    for at,k,col in(('red',.95,(h[0]*.78,h[1]*.34,h[2]*.32,1)),('sock',.50,(h[0]*.50,h[1]*.34,h[2]*.34,1)),('stub',.62,(h[0]*.30,h[1]*.27,h[2]*.27,1)))+((('scp',.92,lin(sc)),) if sc else ()):
         a=s.n('ShaderNodeAttribute',attribute_name=at);q=s.n('ShaderNodeMath',operation='MULTIPLY');q.inputs[1].default_value=k;s.l(a,'Fac',q,0);mx=s.n('ShaderNodeMix',data_type='RGBA');mx.inputs[7].default_value=col;s.l(q,0,mx,0);s.l(cur[0],cur[1],mx,6);cur=(mx,2)
     s.l(cur[0],cur[1],s.b,'Base Color');s.set(Roughness=rough,Subsurface_Weight=.16,Subsurface_Scale=.008,Subsurface_Radius=(1,.35,.2),Specular_IOR_Level=.42)
     rr=s.ramp(s.noise(90,4,.6),0,[(.3,rough-.10),(.7,rough+.16)]);s.l(rr,0,s.b,'Roughness')
@@ -71,3 +82,12 @@ def lashes(v,eyes,mat,rng,k=1.):
             for f in fs:
                 w=v[f];o=np.argsort(np.linalg.norm(w-c,axis=1));a,b=o[0],o[1];nb=lambda i:[(i+1)%4,(i-1)%4];ta=[j for j in nb(a) if j!=b][0];tb=[j for j in nb(b) if j!=a][0];t=rng.random((5 if nr==1 else 2,1));r=w[a]*(1-t)+w[b]*t;e=w[ta]*(1-t)+w[tb]*t;R.append(r);D.append(e-r)
             R,D=np.concatenate(R),np.concatenate(D);l=np.linalg.norm(D,axis=1);strands('rzesy',R,D+rng.normal(0,.0006,D.shape),np.clip(l,.003,.010)*k*rng.uniform(.7,1.05,len(R)),mat,.00012,5,-.10 if nr==1 else .05,0,.25,rng)
+
+def braid(P,mat,rng,r=.016,n=420,turns=None,name='warkocz',taper=.55):
+    """Warkocz z trzech splotów włosów wzdłuż linii P (punkty w metrach)."""
+    P=np.array(P,float);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))];K=int(max(24,l[-1]/.006));t=np.linspace(0,1,K);C=np.stack([np.interp(t*l[-1],l,P[:,j]) for j in range(3)],1)
+    for _ in range(3):C[1:-1]=C[1:-1]*.5+(C[:-2]+C[2:])*.25
+    T=np.gradient(C,axis=0);T/=np.linalg.norm(T,axis=1,keepdims=True);A=np.cross(T,[0,-1.,.15]);A/=np.maximum(np.linalg.norm(A,axis=1,keepdims=True),1e-6);B_=np.cross(A,T);w=(turns or l[-1]/(r*3.6))*2*math.pi*t;q=r*(1-(1-taper)*t);Q=[]
+    for k in range(3):
+        f=w+k*2.0944;c=C+A*(np.cos(f)*q*.80)[:,None]+B_*(np.sin(2*f)*q*.42)[:,None];a=rng.uniform(0,6.283,(n,1));e=rng.random((n,1))**.5*.62;tw=t[None]*5+a;Q.append(c[None]+(A[None]*(np.cos(tw)*e*q[None])[...,None]+B_[None]*(np.sin(tw)*e*q[None])[...,None])+rng.normal(0,.00035,(n,1,3)))
+    Q=np.concatenate(Q).astype(np.float32);c=bpy.data.hair_curves.new(name);c.add_curves([K]*len(Q));c.position_data.foreach_set('vector',Q.ravel());z=c.attributes.get('radius') or c.attributes.new('radius','FLOAT','POINT');z.data.foreach_set('value',np.full(len(Q)*K,.0005,np.float32));c.materials.append(mat);o=bpy.data.objects.new(name,c);bpy.context.scene.collection.objects.link(o);return C

@@ -15,12 +15,15 @@ def put(s,t,cu,fr,x,y,a=0.,col='#a8232c',z=None,k=1.,**K):
         for o in src:o['base']=1
     bpy.context.view_layer.update()
     for o in src:B0=o.get('mw');b0=Matrix([B0[i*4:i*4+4] for i in range(4)]) if B0 else o.matrix_world.copy();o['mw']=[q for r in b0 for q in r];o.matrix_world=M@b0
-CIV=['#8a5a34','#5f6f3a','#7a3a2c','#46607a','#a5823e','#6b5a78','#8f8468']
+CIV=['#8a5a34','#5f6f3a','#7a3a2c','#46607a','#a5823e','#6b5a78','#8f8468','#7f3f46','#4f6a5a','#a5673a']
 def folk(s,x,y,a,i,cu='slav',**K):
-    fem=i%3==1;arms=[{'upperarm01.L':(.25,-.45,-1),'lowerarm01.L':(-.35,-1,.35),'upperarm01.R':(-.35,-.1,-1),'lowerarm01.R':(-.05,-.5,-1)},{'upperarm01.L':(.35,.05,-1),'lowerarm01.L':(.1,-.4,-1),'upperarm01.R':(-.5,-.8,-.2),'lowerarm01.R':(.1,-1,.35)},{'upperarm01.L':(.3,-.5,-1),'lowerarm01.L':(-.75,-.7,.1),'upperarm01.R':(-.3,-.5,-1),'lowerarm01.R':(.75,-.7,.05)}][i%3]
-    k=dict(tunic=CIV[i%7],head=K.pop('head','veil' if fem and cu=='isl' else ['cap','bare','bare'][i%3]),aim=K.pop('aim',arms),sex='female' if fem else 'male',seed=i,long=.86 if fem else .5,old=(i*.23)%.7);k.update(K)
-    if not fem and i%2 and cu!='isl' and 'beard' not in k:k['beard']=['#5a3a22','#8f6a3c','#7d7468'][i%3]
-    put(s,'civ',cu,0,x,y,a,'#a8232c',**k)
+    """i wybiera wygląd i zajęcie; bez podanej pozy postać coś niesie, idzie albo rozmawia."""
+    fem=K.get('sex')=='female' or 'sex' not in K and i%2==1;act=None if K.get('aim') else (['kosz','dzban','mowa','wiadro','kosz','bochen'][(i//2)%6] if fem else ['worek','kij','mowa','chrust','bochen','kij'][(i//2)%6])
+    k=dict(tunic=CIV[i%10],act=act,sex='female' if fem else 'male',seed=i,long=.88 if fem else [.46,.40,.60][i%3],old=(i*.23)%.8)
+    if cu=='isl':k['head']='wimple' if fem else 'turban'
+    if i%5==3 and not fem:k['cape']=['#5b4632','#46503a'][i%2]
+    k.update({q:w for q,w in K.items() if w is not None or q=='cape'});fr=0 if k.get('aim') or act in('mowa','bochen') else 1+i%2
+    put(s,'civ',cu,fr,x,y,a,'#a8232c',**k)
 def tent(B,x,y,z,r,c,c2,h=None,gold=True):
     h=h or r*1.25;n=24;A=m.cloth(c,sheen=.2,k=.4);C=m.cloth(c2,sheen=.2,k=.4)
     for i in range(n):
@@ -123,17 +126,17 @@ def pozar(o):
     [barrel(s.B,x,y,s.z(x,y),.9) for x,y in((-4.4,8),(-5,8.8))];[box(s.B,m.wood('#2a1a10'),x,y,.25,3.,s.z(x,y)+.05,s.z(x,y)+.3,a) for x,y,a in((4.6,13,.9),(5,14,.3))];fin(s,o,(-.2,-2.6,2.9),(0,19,3.),32)
 def klasztor(o):
     s=start(35,lambda x,y:.6*noise2(x*.06,y*.06,3)+3*ss(20,60,y),ground(),(-.6,-.4,.4),D=420.);st=stone('#d8caa8',.6);T=tiles('#9a4a33');church(s.B,-6,52,8,s.z(-6,40),st,T,.35,2,True,True,True,2.7);x,y=17,46;z=s.z(x,y-5);box(s.B,st,x,y,24,8,z-2,z+6);gable(s.B,T,st,x,y,8,24,z+6,4.4,math.pi/2);arcade(s.B,st,x,y-4,23,z,9,3.4,.66);curtain(s,st,[(-34,40),(-22,30)],3,1.6,5,T);monk={'upperarm01.L':(.25,-.45,-1),'lowerarm01.L':(-.9,-.7,.2),'upperarm01.R':(-.25,-.45,-1),'lowerarm01.R':(.9,-.7,.15)}
-    for i,(x,y,a) in enumerate(((-2.2,10,-150),(-.9,12.4,-155),(.4,14.8,-158),(1.7,17.2,-160),(3.6,9.8,-40),(5.2,11.6,140))):folk(s,x,y,a,[0,2,3,5,2,6][i],tunic='#4a3a30' if i!=4 else '#e6dcc4',aim=monk,long=.84,head='bare',sex='male',beard=['#7d7468','#5a3a22','#b9b3a8'][i%3])
+    for i,(x,y,a) in enumerate(((-2.2,10,-150),(-.9,12.4,-155),(.4,14.8,-158),(1.7,17.2,-160),(3.6,9.8,-40),(5.2,11.6,140))):folk(s,x,y,a,[0,2,3,5,2,6][i],tunic='#4a3a30' if i!=4 else '#e6dcc4',aim=monk,cape=None,apron=False,long=.84,head='bare',sex='male',beard=['#7d7468','#5a3a22','#b9b3a8'][i%3])
     for i in range(5):
         for j in range(4):box(s.B,ground('#6d5438','#59442c','#7d6448'),-13+i*1.8,11+j*2.6,1.2,2.2,s.z(-13+i*1.8,11+j*2.6)-.3,s.z(-13+i*1.8,11+j*2.6)+.2);[plant('oak',-13+i*1.8+q*.4,11+j*2.6+w,s.z(-13,11)+.2,.7,s.rng,'#6d9a3e') for q in(-1,1) for w in(-.7,0,.7)]
     s.wood(['oak','cyp'],60,(-80,80),(64,200),(9,14));s.wood('oak',3,(8,16),(18,28),(6,8));s.grass(26000,.32,x=(-30,30),y=(1,50),mask=lambda x,y,z:np.abs(x+3-y*.27)>1.6);fin(s,o,(1,-3,3.6),(-.5,26,5),30)
 def sztorm(o):
     s=Sc(36,hz='#56646e',D=230,sun=(.3,.5,.4),scol=(.8,.88,1),sp=1.4,top='#27323e',hor='#8a969a',cloud=1.1,ccol='#77828a',cdark='#252c36',amb=.8,exp=.45,spp=int(os.environ.get('SPP','34')));f=lambda x,y:3.4*np.sin(y*.17+x*.05+1.6*noise2(x*.03,y*.03,3))+2.6*noise2(x*.08,y*.10,5,5)-1.2;s.fn=f
-    w=N('sea');g=w.n('ShaderNodeNewGeometry');p=w.n('ShaderNodeSeparateXYZ');w.l(g,'Position',p,0);n=w.noise(.55,10,.74);ad=w.n('ShaderNodeMath',operation='MULTIPLY_ADD');ad.inputs[1].default_value=.085;w.l(p,2,ad,0);w.l(n,0,ad,2);r=w.ramp(ad,0,[(.44,'#0f2a34'),(.66,'#2c5a62'),(.80,'#dfe9ea')]);w.l(r,0,w.b,'Base Color');w.set(Roughness=.12,IOR=1.33);n2=w.noise(1.4,8,.7);w.bump(n2,0,.8,.5);terrain(f,-160,160,-14,420,620,620,w.m,1.8);ship_(s.B,1,26,f(np.array([1.]),np.array([26.]))[0]+.5,11,-.35,'#e8dcc0','#a3202e','kog');ship_(s.B,-26,60,f(np.array([-26.]),np.array([60.]))[0]+.4,9,.3,None);ship_(s.B,34,84,.8,9,-.2,'#d9c890','#6b7f86','kog');objs=s.B.done()
+    w=N('sea');g=w.n('ShaderNodeNewGeometry');p=w.n('ShaderNodeSeparateXYZ');w.l(g,'Position',p,0);n=w.noise(.55,10,.74);ad=w.n('ShaderNodeMath',operation='MULTIPLY_ADD');ad.inputs[1].default_value=.085;w.l(p,2,ad,0);w.l(n,0,ad,2);r=w.ramp(ad,0,[(.44,'#0f2a34'),(.66,'#2c5a62'),(.80,'#dfe9ea')]);w.l(r,0,w.b,'Base Color');w.set(Roughness=.12,IOR=1.33);n2=w.noise(1.4,8,.7);w.bump(n2,0,.8,.5);terrain(f,-160,160,-14,420,620,620,w.m,1.8);ship_(s.B,1,26,f(np.array([1.]),np.array([26.]))[0]+2.6,11,-.35,'#e8dcc0','#a3202e','kog');ship_(s.B,-26,60,f(np.array([-26.]),np.array([60.]))[0]+.4,9,.3,None);ship_(s.B,34,84,.8,9,-.2,'#d9c890','#6b7f86','kog');objs=s.B.done()
     rn=m.flat('#dfe8ee',.5,0.,.35);r_=s.rng
     v=[];fc=[]
     for i in range(900):x,y,z=r_.uniform(-26,26),r_.uniform(3,40),r_.uniform(0,22);L=r_.uniform(.7,1.6);k=.007+.0006*y;q=len(v);v+=[(x-k,y,z),(x+k,y,z),(x+k+L*.28,y,z+L),(x-k+L*.28,y,z+L)];fc.append((q,q+1,q+2,q+3))
-    mesh_(v,fc,rn);camera((0,-7,5.4),(1,26,5.6),30);haze(s.hz,s.D);render(o)
+    mesh_(v,fc,rn);camera((0,-9,10.5),(1,26,7.6),30);haze(s.hz,s.D);render(o)
 def las(o):
     s=start(37,lambda x,y:1.*noise2(x*.08,y*.08,3)+.2*noise2(x*.5,y*.5,4),ground('#5f6a34','#3f4a26','#6f5a3a'),(.5,.35,.42),D=95.,hz='#b9c49a',scol=(1,.88,.6),sp=6.5)
     for _ in range(150):
@@ -148,7 +151,7 @@ def zima(o):
     for x,y,a in((-9,18,.5),(8,20,-.5),(-12,34,.2),(12,38,-.3),(-2,46,.1),(20,28,-.6),(-22,28,.6)):house(s.B,x,y,6.6,9,3.,s.z(x,y),wd,snow,a,5,True,False,gl,TB())
     _=[plant('bare' if i%3 else 'pine',x,y,s.z(x,y)-.1,s.rng.uniform(6,12),s.rng,None if i%3 else '#5b7470') for i,(x,y) in enumerate(zip(s.rng.uniform(-60,60,60),s.rng.uniform(26,120,60))) if abs(x)>6]
     [lathe(s.B,plaster('#eef2f8'),x,y,[(r,s.z(x,y)-.3),(r*.7,s.z(x,y)+r*.35),(.01,s.z(x,y)+r*.5)],16) for x,y,r in((-4.6,7,1.4),(5.6,9,1.7),(-7,11,1.6))];wrap={'upperarm01.L':(.25,-.4,-1),'lowerarm01.L':(-1,-.55,.3),'upperarm01.R':(-.25,-.4,-1),'lowerarm01.R':(1,-.55,.25)}
-    for i,(x,y,a) in enumerate(((-1.6,10,-160),(.2,11.4,-165),(2.6,9.4,25),(1.2,18,170),(-3.4,16,30))):folk(s,x,y,a,i,aim=wrap,cape=['#5b3a22','#6b5a48','#4a3a30'][i%3],head='fur' if i%2 else 'veil',long=.8)
+    for i,(x,y,a) in enumerate(((-1.6,10,-160),(.2,11.4,-165),(2.6,9.4,25),(1.2,18,170),(-3.4,16,30))):folk(s,x,y,a,i,aim=wrap,cape=['#5b3a22','#6b5a48','#4a3a30'][i%3],head='fur' if i%3==1 else 'hood',long=.8)
     cart(s,4.2,14.6,1.2);v=[];fc=[]
     for i in range(1200):x,y,z=s.rng.uniform(-22,22),s.rng.uniform(1.5,40),s.rng.uniform(0,16);k=.010+.0009*y;q=len(v);v+=[(x-k,y,z-k),(x+k,y,z-k),(x+k,y,z+k),(x-k,y,z+k)];fc.append((q,q+1,q+2,q+3))
     mesh_(v,fc,m.flat('#ffffff',.6,0.,.7));fin(s,o,(0,-2.8,2.8),(0,20,2.6),32)
@@ -159,7 +162,7 @@ def droga(o):
 def zaraza(o):
     s=start(40,fl(.2),DIRT(),(.4,-.3,.3),hz='#7f8a80',D=80.,top='#66767c',hor='#b9b89c',cloud=1.,ccol='#c4c4b4',cdark='#7a7f80',scol=(.95,.95,.8),sp=1.5,amb=.85);street(s,[plaster('#c4b698'),logs('#6a5038'),plaster('#a89878')],[tiles('#6f4a3a'),thatch('#8a7a4c')],7,15,6.4);cart(s,.6,14,.2,'body')
     lie={'upperarm01.L':(.5,-.1,-1),'lowerarm01.L':(.2,-.2,-1),'upperarm01.R':(-.5,-.1,-1),'lowerarm01.R':(-.2,-.2,-1)};hood={'upperarm01.L':(.25,-.6,-1),'lowerarm01.L':(-.4,-1,.6),'upperarm01.R':(-.5,-.8,.1),'lowerarm01.R':(.1,-.5,1)}
-    for i,(x,y,a) in enumerate(((-1.8,10.5,25),(2.7,12.4,-40),(-2.6,17,60),(2.2,21,-20))):folk(s,x,y,a,i*3,tunic=['#2c2a30','#4a4038','#3a3430','#5a5248'][i],head='veil' if i==0 else 'bare',aim=hood if i==0 else None,long=.86)
+    for i,(x,y,a) in enumerate(((-1.8,10.5,25),(2.7,12.4,-40),(-2.6,17,60),(2.2,21,-20))):folk(s,x,y,a,i*3,tunic=['#2c2a30','#4a4038','#3a3430','#5a5248'][i],head='hood' if i==0 else 'bare',aim=hood if i==0 else None,long=.86)
     for x,y in((-3.6,8.6),(3.7,16.5)):fire(s,x,y,s.z(x,y),1.1,60,10);smoke(s,x,y,1.4,12,.7,'#8a8a80',14)
     for sd,y in((-1,15.6),(1,24)):
         x=sd*5.9;red=m.flat('#a3121f',.7);box(s.B,red,x,y,.05,.24,1.2,2.6);box(s.B,red,x,y,.05,1.,1.8,2.04)
@@ -182,7 +185,7 @@ def port(o):
         box(B,wd,4+i*.62,13,.56,3,.95,1.1)
         if i%4==0:[lathe(B,m.wood('#5a3f26'),4+i*.62,13+q,[(.16,-3),(.15,1.7)],10) for q in(-1.5,1.5)]
     ship_(B,9.5,19.5,.1,9,.08,'#e8dcc0','#2c4f9e','kog');ship_(B,15,34,.1,9,-.15,'#d9b450','#a8232c','kog');ship_(B,30,62,.1,9,.4,'#e8dcc0','#3f7a4a','kog');ship_(B,8,46,.1,8,.1,None,kind='kog');s.fn=lambda x,y:0*x+.62
-    for i,(x,y,a) in enumerate(((-1.6,9.6,40),(.4,11.6,-120),(-3.2,14,100),(1.4,15,90),(-1.8,18,10),(-4,21,60),(-.4,25,-30))):folk(s,x,y,a,i)
+    for i,(x,y,a) in enumerate(((-1.6,9.6,40),(-.6,11.6,-70),(-3.2,14,100),(-1.,15.6,60),(-1.8,19,10),(-4,21,60),(-.4,25,-30))):folk(s,x,y,a,i)
     [barrel(B,x,y,.6) for x,y in((-3.2,7.6),(-3.9,8.2),(-3.4,8.8),(1.2,18.4))];[crate(B,x,y,z,.85,a) for x,y,z,a in((-5.6,8.6,.6,.2),(-6.5,9.1,.6,.5),(-6.,8.8,1.28,.3),(-1.2,13,.6,.1))];[sack(B,x,y,.6) for x,y in((-1.4,7.2),(-.8,7.5),(2.2,20))];s.mount(320,90,4,None,'#8a8c84',900,400);fin(s,o,(-.4,-2.6,3.4),(3,20,2.8),30)
 def kopalnia(o):
     s=start(44,lambda x,y:.6*noise2(x*.1,y*.1,3)+17*ss(17,42,y+.02*x*x)*(.8+.4*noise2(x*.12,y*.12,5)),ground('#8a7c5c','#6d6248','#9c8c6a',rock='#7d766c',slope=.74),(-.6,-.5,.45),D=260.);z=0;B=s.B;wd=m.wood('#6e4e30',.6)

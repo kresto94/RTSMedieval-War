@@ -8,6 +8,9 @@ Lista narastająca. Pozycja znika dopiero po naprawie albo po świadomej decyzji
 4. Test na telefonie: tempo odkryć, szanse w oblężeniach, wpływ pogody i trudność poziomów w odczuciu gracza.
 
 ## Załatwione w tej partii
+- Kobiety: 56 portretów od nowa, osiem kobiecych typów rysów, siedem fryzur i nakryć głowy.
+- Przechodnie: luźne stroje, nakrycia głowy, rekwizyty i zajęcia. W porcie nikt już nie stoi na wodzie.
+- Statki: kadłuby z klepek, kasztele, olinowanie i wiosła w scenach, w 15 widokach stolic i na mapie.
 - Twarze: osiem typów rysów, mimika, brwi, rzęsy, zmarszczki, zarost i fryzury z pasm (190 portretów od nowa).
 - Domy w dziewięciu scenach wydarzeń: zrąb, szachulec, strzecha, osobne dachówki, okiennice i drzwi. Na ulicach stały tyłem do widza.
 - Podpisany plik APK (projekt w `android/`, klucz poza repozytorium).

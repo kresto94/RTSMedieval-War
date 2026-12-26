@@ -171,28 +171,9 @@ def church(B,x,y,s,z,wall,roof,a=0.,west=2,apse=True,cross_=True,tr=True,spire=2
 def banner(B,x,y,z,h,c,w=1.6,l=1.1,wind=1,mat=None,rng=None):
     lathe(B,m.wood('#6e4a2a'),x,y,[(.07,z),(.05,z+h)],8);fl=mat or m.cloth(c);n=10;ph=x*1.7+y
     v=[(x+wind*w*i/n,y+.16*math.sin(i*.9+ph)*(i/n)**.5,z+h-.1-l*j-(i/n)**1.5*.25+(.5-abs(j-.5))*0) for i in range(n+1) for j in(0,.5,1)];f=[(i*3+j,i*3+j+1,i*3+j+4,i*3+j+3) for i in range(n) for j in(0,1)];B.add(fl,v,f,None,True)
-def ship(B,x,y,z,s,a,sail,strip='#e8dcc0',kind='long',wind=1):
-    """Łódź długa (long) lub galera/koga."""
-    n=17;v=[];f=[];wd=m.wood('#6e4a2c',.4);R=lambda u,w,q:(*rot((x+u*s,y+w*s),a,(x,y)),z+q*s)
-    for i in range(n):
-        t=-1+2*i/(n-1);w=(1-abs(t)**2.6)*(.17 if kind=='long' else .26);g=abs(t)**3.2*(.62 if kind=='long' else .34)
-        for k,(kw,kz) in enumerate(((0,-.10),(.62,-.04),(.95,.10),(1.,.24),(.93,.24),(.6,.04))):
-            for sd in(1,-1):v.append(R(t*1.05,sd*w*kw,kz*(1.4 if kind!='long' else 1)+g))
-    for i in range(n-1):
-        for k in range(5):
-            for d in(0,1):a_,b_=i*12+k*2+d,(i+1)*12+k*2+d;f.append((a_,b_,b_+2,a_+2) if d else(a_,a_+2,b_+2,b_))
-    B.add(wd,v,f,None,True);lathe(B,wd,*rot((x,y),a,(x,y)),[(.022*s,z),(.014*s,z+1.45*s)],8);
-    if sail:
-        q=[];e=[];W=9;ms=m.cloth(sail,rough=.8);ml=m.cloth(strip,rough=.8)
-        for i in range(W+1):
-            for j in range(8):u=-.5+i/W;t=j/7;q.append(R(wind*(.16*math.sin(math.pi*min(1,t*1.0))+.04)*(1-u*u*1.5),u*(.95+.14*t),1.38-1.0*t))
-        for i in range(W):B.add(ms if i%2 else ml,q[i*8:i*8+16],[(j,j+1,j+9,j+8) for j in range(7)],None,True)
-        for zz in(1.39,):p,r_=R(0,-.52,zz),R(0,.52,zz);B.add(wd,[(p[0],p[1],p[2]-.015*s),(r_[0],r_[1],r_[2]-.015*s),(r_[0],r_[1],r_[2]+.025*s),(p[0],p[1],p[2]+.025*s)],[(0,1,2,3)])
-    if kind=='long':
-        for i in range(9):
-            u=-.62+i*.155
-            for sd in(-1,1):
-                w=(1-abs(u/1.05)**2.6)*.17+.012;cc=R(u,sd*w,.24);nn=[R(u+math.cos(t)*.062,sd*(w+.004),.24+math.sin(t)*.062) for t in np.linspace(0,6.283,13)[:-1]];B.add([m.cloth(sail or '#8c1f2b'),m.cloth('#d9b450'),m.cloth(strip)][i%3],nn,[tuple(range(12)) if sd<0 else tuple(range(12))[::-1]])
+def ship(*a,**k):
+    """Statki są w vessels.py (import przy użyciu, bo tamten plik korzysta z tego)."""
+    from vessels import ship as f;return f(*a,**k)
 # ---------- rośliny ----------
 _tree={}
 def tree(kind,rng,c=None):
