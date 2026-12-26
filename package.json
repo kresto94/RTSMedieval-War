@@ -1,0 +1,23 @@
+{
+  "name": "choragwie",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "icons": "node tools/icons.mjs",
+    "map": "node tools/genmap.ts",
+    "build": "node tools/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@fontsource/alegreya-sans": "^6.0.0",
+    "@fontsource/grenze-gotisch": "^6.0.0",
+    "@iconify-json/game-icons": "^1.2.4",
+    "@types/earcut": "^3.0.0",
+    "@types/node": "^26.6.12",
+    "earcut": "^3.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

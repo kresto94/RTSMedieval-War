@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Chorągwie</title>
+<meta name="claude:search" content="Turowa strategia średniowieczna po polsku, w wersji rozwojowej. Gracz wybiera jedno z 15 państw roku 1080, ogląda ilustrowaną mapę Europy i Śródziemnomorza ze 120 prowincjami i kończy kolejne lata. Malowana mapa, herby, czerwony interfejs. Gatunek: grand strategy.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>/*FONTS*/
+:root{color-scheme:light;--red:#8e1722;--deep:#4d0c14;--cream:#fff4e0;--ink:#241812;--gold:#ffd45e;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#1a3d4b;color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#gl{pointer-events:none}
+h1,h2{font-family:"Grenze Gotisch","Alegreya Sans",serif;font-weight:700;line-height:1;margin:0}p{margin:0}
+button{font:inherit;font-weight:700;color:var(--cream);background:var(--deep);border:0;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}button:disabled{opacity:.45}button[aria-pressed=true]{background:var(--gold);color:var(--ink)}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.big{background:var(--cream);color:var(--red);font-size:21px;min-height:54px;padding:0 26px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.side{position:fixed;inset:0 auto 0 0;width:min(46vw,500px);background:var(--red);color:var(--cream);overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:calc(18px + var(--t)) 48px calc(18px + var(--b)) calc(28px + var(--l));clip-path:polygon(0 0,100% 0,calc(100% - 22px) 12.5%,100% 25%,calc(100% - 22px) 37.5%,100% 50%,calc(100% - 22px) 62.5%,100% 75%,calc(100% - 22px) 87.5%,100% 100%,0 100%)}
+.side>:first-child{margin-top:auto}.side>:last-child{margin-bottom:auto}.side h2{font-size:46px}
+h1{font-size:clamp(52px,8vw,88px)}#title p{max-width:32ch;font-size:19px}
+#shields{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:none;padding:3px}#shields button{flex:none;width:58px;height:68px;padding:5px;background:none}#shields svg{width:100%;height:100%;display:block}#shields button[aria-pressed=true]{background:var(--gold)}
+#pcard{display:grid;gap:8px}.ruler{opacity:.92}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{display:grid;grid-template-columns:22px 1fr;column-gap:7px;align-items:center}.stat svg{width:22px;height:22px}.stat b{font-size:19px;line-height:1.1}.stat small{grid-column:2;font-size:14px;line-height:1.1}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--deep);border-radius:6px;padding:3px}.seg button{padding:0 4px;background:none;border-radius:4px}.seg button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+#play{position:fixed;inset:0;pointer-events:none}#play button,#panel{pointer-events:auto}
+#top{position:absolute;inset:0 0 auto 0;display:flex;gap:14px;align-items:center;background:var(--red);color:var(--cream);height:calc(52px + var(--t));padding:var(--t) calc(10px + var(--r)) 0 calc(10px + var(--l));font-variant-numeric:tabular-nums}
+#me{position:relative;top:10px;width:60px;height:72px;padding:0;background:none;flex:none}#me svg{width:100%;height:100%;filter:drop-shadow(0 3px 3px #0007)}#year{font:700 34px/1 "Grenze Gotisch",serif}
+.res{display:flex;gap:6px;align-items:center;white-space:nowrap}.res svg{width:21px;height:21px}.res em{font-style:normal;color:#ffe08a}.res .neg{color:#ffb3a6}#top .sp{flex:1}#top button.t{min-height:40px;background:var(--deep);padding:0 12px}
+#modes{position:absolute;left:calc(10px + var(--l));bottom:calc(10px + var(--b));display:grid;gap:6px;justify-items:start}#modes .seg{background:var(--red);color:var(--cream)}#modes .seg button{padding:0 13px}#legend{display:flex;flex-wrap:wrap;gap:4px 12px;background:var(--cream);border-radius:6px;padding:6px 12px;max-width:min(560px,86vw)}#legend:empty{display:none}#legend span{display:flex;gap:6px;align-items:center;font-size:15px}#legend i{width:14px;height:14px;border:1.5px solid var(--ink)}
+#next{position:absolute;right:calc(10px + var(--r));bottom:calc(10px + var(--b));box-shadow:0 0 0 3px var(--red)}
+#toast{position:fixed;left:50%;translate:-50% 0;top:calc(66px + var(--t));background:var(--ink);color:var(--cream);padding:9px 16px;border-radius:6px;max-width:min(560px,78vw);font-weight:700;text-align:center;pointer-events:none;z-index:3}
+#panel{position:absolute;right:0;top:calc(52px + var(--t));bottom:calc(76px + var(--b));width:min(372px,46vw);background:var(--cream);overflow-y:auto;padding:16px calc(18px + var(--r)) 16px 18px;box-shadow:0 0 0 2px var(--ink)}
+#close{position:sticky;float:right;top:0;z-index:1;background:var(--red)}#panel header{display:flex;gap:13px;align-items:center;margin-bottom:12px;padding-right:8px}#panel header svg{width:54px;flex:none}#panel h2{font-size:34px;overflow-wrap:break-word}
+.link{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:3px 0;pointer-events:auto}.link:focus-visible{outline:3px solid var(--red)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;margin:14px 0 0}dt,dd{margin:0;padding:6px 0;border-top:1px solid #24181230}dt{font-weight:700;padding-right:14px}dd{text-align:right}.pips i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#6b8f3a;margin-left:4px;border:1.5px solid var(--ink)}.pips .o{background:none}
+.rank{list-style:none;margin:0;padding:0}.rank button{display:grid;grid-template-columns:28px 1fr auto 44px;gap:10px;align-items:center;width:100%;background:none;color:var(--ink);text-align:left;border-radius:0;border-top:1px solid #24181230;padding:0 4px}.rank svg{width:28px;height:34px}.rank b{text-align:right}.rank .me button{background:var(--gold)}
+.slots{display:grid;gap:8px;margin-bottom:14px}.slots div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.slots svg{width:28px}.slots span{flex:1 1 110px}.slots button{padding:0 10px}.fine{font-size:14px;margin-top:14px}
+@media(max-width:720px){.side{width:auto;inset:auto 0 0 0;max-height:66%;padding:34px calc(20px + var(--r)) calc(16px + var(--b)) calc(20px + var(--l));gap:11px;clip-path:polygon(0 0,12.5% 18px,25% 0,37.5% 18px,50% 0,62.5% 18px,75% 0,87.5% 18px,100% 0,100% 100%,0 100%)}.side h2{font-size:38px}
+#top{gap:10px}#folk{display:none}#top button.t{padding:0 9px}#panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:56%;padding-bottom:calc(16px + var(--b));z-index:2}#modes .seg button{padding:0 9px}#modes{bottom:calc(76px + var(--b))}#next{left:calc(10px + var(--l))}}
+@media(max-height:460px){.side{gap:8px;width:min(54vw,500px)}.side h2{font-size:34px}#pcard{gap:4px}#pcard p{line-height:1.25}h1{font-size:54px}#shields button{height:56px;width:48px}}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="ov" aria-label="Mapa Europy w 1080 roku"></canvas>
+<main id="title" class="side"><h1>Chorągwie</h1><p>Rok 1080. Dwadzieścia państw, sto dwadzieścia prowincji i jeden ród, za który odpowiadasz.</p><div class="row"><button class="big" id="new">Nowa kampania</button><button class="big" id="cont">Kontynuuj</button></div></main>
+<section id="pick" class="side" hidden><div id="shields" role="group" aria-label="Wybierz państwo"></div><div id="pcard" aria-live="polite"></div><div class="seg" role="group" aria-label="Długość kampanii"><button data-years="100" aria-pressed="false">do 1180</button><button data-years="220" aria-pressed="true">do 1300</button><button data-years="450" aria-pressed="false">do 1530</button></div><div class="row"><button class="big" id="start">Rozpocznij</button><button id="back">Wróć</button></div></section>
+<div id="play" hidden><div id="top"><button id="me"></button><span id="year"></span><span class="res" id="gold"></span><span class="res" id="folk"></span><span class="sp"></span><button class="t" id="rank">Potęgi</button><button class="t" id="menu">Zapis</button></div>
+<div id="modes"><div id="legend"></div><div class="seg" role="group" aria-label="Tryb mapy"><button data-mode="state">Państwa</button><button data-mode="faith">Wiara</button><button data-mode="wealth">Bogactwo</button><button data-mode="terrain">Teren</button></div></div>
+<button class="big" id="next">Zakończ rok</button><aside id="panel" hidden><button id="close">Zamknij</button><div id="pbody"></div></aside></div>
+<div id="toast" role="status" hidden></div>
+<div id="fail" style="position:fixed;inset:20px;margin:auto;height:fit-content;background:#fff4e0;padding:24px" hidden><h2>Brak WebGL 2</h2><p>Ta przeglądarka nie obsługuje grafiki potrzebnej do gry. Zaktualizuj Chrome albo włącz akcelerację sprzętową.</p></div>
+<script type="module">/*JS*/</script></body></html>

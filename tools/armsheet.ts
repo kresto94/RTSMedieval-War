@@ -1,0 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs'; import { armsSvg } from '../src/arms.ts'; import { FACTIONS } from '../src/factions.ts';
+const f = (s: string) => readFileSync(`node_modules/@fontsource/grenze-gotisch/files/grenze-gotisch-${s}-700-normal.woff2`).toString('base64');
+writeFileSync(process.argv[2], `<meta charset=utf-8><style>@font-face{font-family:G;src:url(data:font/woff2;base64,${f('latin-ext')});unicode-range:U+100-2BA}@font-face{font-family:G;src:url(data:font/woff2;base64,${f('latin')});unicode-range:U+0-FF}
+body{margin:0;background:#efe3c8;color:#1d1a18;font:700 25px G;display:grid;grid-template-columns:repeat(5,1fr);gap:22px 10px;padding:28px;text-align:center}svg{height:150px;filter:drop-shadow(0 4px 3px #0005)}i{display:block;height:9px;width:90px;margin:5px auto 0;border:2px solid #1d1a18}</style>` + FACTIONS.map(x => `<div>${armsSvg(x.id)}<br>${x.name}<i style="background:${x.color}"></i></div>`).join(''));
