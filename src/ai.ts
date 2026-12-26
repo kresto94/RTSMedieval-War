@@ -6,6 +6,7 @@ import { nerve, unite } from './people.ts';
 import { FACTIONS } from './factions.ts';
 import { rebels } from './nobles.ts';
 import { assault, atWar, besieger, budget, buildBlock, buildCost, buyShip, chance, culture, dist, enemies, fac, foesAt, isCapital, lands, march, might, PATTERN, power, reach, recruit, recruitBlock, roll, SEA_RANGE, shipMax, siegeRate, split, startBuild, startUp, upCost, supply, type Army, type BId, type State } from './game.ts';
+import { seaMind, siegeMind } from './siege.ts';
 import { P } from './world.ts';
 /** Śmiałość wobec gracza zależnie od poziomu: łatwy, zwykły, trudny, legenda. */
 const NERVE = [.65, .9, 1.15, 1.3];
@@ -48,8 +49,8 @@ function army(s: State, f: string) {
   for (const a of s.armies.filter(q => q.f === f).sort((x, y) => y.units.length - x.units.length)) {
     if (!s.armies.includes(a)) continue; const p = power(a.units), local = (i: number) => power(foesAt(s, f, i).flatMap(q => q.units));
     const danger = Math.max(0, ...P[a.at].adj.map(local)); if (danger > p * 1.5 && s.owner[a.at] !== f && a.siege !== null) { if (stepTo(s, a, cap)) continue; }
-    if (a.siege !== null) { if (a.siege && siegeRate(s, a) < .95 && chance(s, a, null, a.at, false, 30) > .74) assault(s, a); continue; }
-    const threat = s.armies.filter(q => q.f && q.f !== f && atWar(s, f, q.f) && (s.owner[q.at] === f || X.vassals(s, f).includes(s.owner[q.at]))).sort((x, y) => dist(x.at, a.at) - dist(y.at, a.at))[0];
+    if (a.siege !== null) { siegeMind(s, a, siegeRate(s, a), roll(s)); if (!s.armies.includes(a) || a.siege === null) continue; if (a.siege && siegeRate(s, a) < .95 && chance(s, a, null, a.at, false, 30) > .74) assault(s, a); continue; }
+    const threat = s.armies.filter(q => (q.f || q.reb === f) && q.f !== f && atWar(s, f, q.f) && (s.owner[q.at] === f || X.vassals(s, f).includes(s.owner[q.at]))).sort((x, y) => dist(x.at, a.at) - dist(y.at, a.at))[0];
     if (threat && dist(threat.at, a.at) < 1400) { if (p > local(threat.at) * 1.1) { goFor(s, a, threat.at); continue; } if (a.at !== cap && s.owner[a.at] === f) { stepTo(s, a, cap); continue; } if (a.at === cap) continue; }
     if (a.units.length > 14 && a.mp > 0 && men(a.units) > supply(s, a.at, f) * .95 && s.armies.filter(q => q.f === f).length < 5) split(s, a);
     const small = p < might(s, f) * .28 && a.units.length < 12, mate = s.armies.filter(q => q !== a && q.f === f && q.siege === null).sort((x, y) => y.units.length - x.units.length)[0]; if (small && mate && mate.at !== a.at && dist(mate.at, a.at) < 1600 && stepTo(s, a, mate.at)) continue;
@@ -65,7 +66,7 @@ export function aiTurn(s: State, f: string) {
   const r = roll(s), d = s.dip, foes = enemies(s, f), a = d.aim[f];
   if (a && (s.owner[a.p] === f || s.year - a.y > (foes.length ? 9 : 6) || X.access(s, f, s.owner[a.p]))) delete d.aim[f]; if (!d.aim[f] && (foes.length || r() < .28 + (a ? .3 : 0)) && !(d.lord[f] && !foes.length)) { const i = chooseAim(s, f, r); if (i >= 0) d.aim[f] = { p: i, y: s.year }; }
   const g = d.aim[f]; if (g && !foes.length && s.year > g.y) { const o = s.owner[g.p]; if (o && !atWar(s, f, o)) { const k = X.strength(s, f) / X.bloc(s, o, f) * bold(s, o); if (X.warStop(s, f, o) || k < (X.casus(s, f, o) ? 1 : 1.4)) delete d.aim[f]; else if (r() < .42 && s.gold[f] > 60) { X.startWar(s, f, o); if (atWar(s, f, o)) for (const q of X.allies(s, f)) if (q !== s.player) X.askHelp(s, q, f, o); } } }
-  economy(s, f, r); army(s, f);
+  economy(s, f, r); seaMind(s, f, r); army(s, f);
 }
 
 // ---------- umowy między państwami ----------

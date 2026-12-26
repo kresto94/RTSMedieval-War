@@ -1,6 +1,7 @@
 // Możni: rody, wierność, żądania, długi, dzielnice książąt i wojny domowe. Bez DOM.
 import { FACTIONS } from './factions.ts';
-import { besieger, culture, fac, garMax, isCapital, lands, NAMES, roll, type State } from './game.ts';
+import { deploy, men, pickTac, REG, type Unit } from './battle.ts';
+import { assault, besieger, chance, culture, fac, foesAt, garMax, isCapital, lands, march, NAMES, power, reach, roll, type State } from './game.ts';
 import { addAggr, say } from './diplo.ts';
 import * as C from './people.ts';
 import { loyBy } from './faith.ts';
@@ -87,15 +88,33 @@ const plotters = (s: State, f: string) => houses(s, f).filter(h => h.mute <= s.y
 /** Pretendent: książę z dzielnicą, potem inny dorosły krewny. */
 export function claimant(s: State, f: string): C.Person | undefined { const own = lands(s, f).flatMap(i => s.nob.hold[i]?.k === 'p' ? [s.nob.hold[i].id] : []), hs = C.heirs(s, f), k = C.family(s, f).filter(p => p.blood && !p.sex && p.id !== s.court.king[f] && C.ageOf(s, p) >= 16); return k.find(p => own.includes(p.id)) ?? k.find(p => p !== hs[0]) ?? k[0]; }
 function give(s: State, i: number, f: string) { s.owner[i] = f; delete s.nob.reb[i]; s.unrest[i] = 18; s.gar[i] = Math.round(garMax(s, i) * .5); s.bq[i] = null; }
-function depose(s: State, r: () => number, f: string, who: number | undefined, name: string) { for (const i of rebels(s, f)) if (!s.owner[i]) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(6, h.mem + 25); delete s.nob.war[f]; delete s.nob.plot[f]; s.tax[f] = Math.min(1, s.tax[f]); C.usurp(s, r, f, who, name); }
+/** Armia pretendenta przechodzi pod sztandar państwa (zwycięstwo lub ugoda). */
+function enlist(s: State, f: string) { for (const a of s.armies) if (!a.f && a.reb === f) { a.f = f; delete a.reb; a.siege = null; a.mp = 0; } }
+/** Buntownicy zdobyli miasto. Upadek stolicy kończy wojnę na ich korzyść. */
+export function seize(s: State, i: number) {
+  const a = s.armies.find(q => !q.f && q.at === i), f = s.owner[i], w = s.nob.war[f]; for (const q of s.armies) if (q.at === i) q.siege = null; if (!a || !w) return; const cap = isCapital(s, i);
+  if (cap) { depose(s, roll(s), f, w.who, w.name); if (f === s.player) s.log.push(`Buntownicy biorą stolicę. Tron obejmuje ${C.rulerName(s, f)}. Grasz dalej jako nowy władca.`); else say(s, `${fac(f)!.name}: buntownicy biorą stolicę i tron.`); return; }
+  s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.rq = s.rq.filter(q => q.p !== i); s.unrest[i] = 0; s.gar[i] = Math.round(garMax(s, i) * .5); if (f === s.player) s.log.push(`${P[i].name} pada. Miasto trzymają teraz buntownicy.`);
+}
+/** Rok armii buntowników: szturm, bitwa z osłabionym wojskiem, oblężenie albo obrona własnych miast. */
+function rebelYear(s: State, r: () => number, f: string) {
+  const l = rebels(s, f); for (const a of s.armies.filter(q => !q.f && q.reb === f)) {
+    if (a.units.length < 3 + l.length * 2 && r() < .6) a.units = deploy([...a.units, { t: r() < .5 ? 'spear' : 'levy', n: REG, x: 0, s: 1 }]);
+    if (a.siege !== null) { if (a.siege && chance(s, a, null, a.at, false, 30) > .7) assault(s, a); continue; } const p = power(a.units), local = (i: number) => power(foesAt(s, '', i).flatMap(q => q.units)), g = [...reach(s, a)].filter(([i, q]) => q.sea === undefined && (s.owner[i] === f || s.nob.reb[i] === f));
+    const hit = g.filter(([i, q]) => q.kind === 'fight' && s.owner[i] !== '' && local(i) * 1.2 < p || q.kind === 'fight' && s.nob.reb[i] === f && local(i) * 1.1 < p)[0]; if (hit) { march(s, a, hit[0]); continue; }
+    const town = g.filter(([i, q]) => q.kind === 'siege' && men(a.units) > s.gar[i] * 1.2 && Math.max(0, ...P[i].adj.map(local)) < p * 1.1).sort((x, y) => s.fort[x[0]] - s.fort[y[0]] - (s.unrest[x[0]] - s.unrest[y[0]]) / 20)[0]; if (town && s.year > s.nob.war[f].y) march(s, a, town[0]);
+  }
+}
+function depose(s: State, r: () => number, f: string, who: number | undefined, name: string) { enlist(s, f); for (const i of rebels(s, f)) if (!s.owner[i]) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(6, h.mem + 25); delete s.nob.war[f]; delete s.nob.plot[f]; s.tax[f] = Math.min(1, s.tax[f]); C.usurp(s, r, f, who, name); }
 export function revolt(s: State, r: () => number, f: string, by: House[]) {
   const l = lands(s, f), me = f === s.player, p = claimant(s, f), name = p ? p.name : by[0].head, ids = by.map(h => h.id); delete s.nob.plot[f]; if (me) s.nob.ask = null;
   if (l.length < 4) { if (r() < .5) { depose(s, r, f, p?.id, name); if (me) s.log.push(`Przewrót pałacowy. Tron bierze ${C.rulerName(s, f)}. Grasz dalej jako nowy władca.`); } else { crush(s, by); if (me) s.log.push('Przewrót się nie udał. Spiskowcy tracą głowy.'); } return; }
   const prince = l.filter(i => s.nob.hold[i]?.k === 'p' && s.nob.hold[i].id === p?.id), base = [...new Set([...by.map(h => h.seat), ...l.filter(i => s.nob.hold[i]?.k === 'h' && ids.includes(s.nob.hold[i].id)), ...prince, ...l.filter(i => s.unrest[i] > 30)])].filter(i => s.owner[i] === f && !isCapital(s, i) && !besieger(s, i) && !s.armies.some(a => a.f === f && a.at === i)).slice(0, Math.floor(l.length / 2));
   if (!base.length) { crush(s, by); if (me) s.log.push('Bunt możnych zgasł, zanim się zaczął. Wojsko stało na miejscu.'); return; }
-  const cut = base.length / l.length * .6; for (const a of s.armies) if (a.f === f) { const n = Math.min(a.units.length - 1, Math.floor(a.units.length * cut)); if (n > 0) a.units.splice(a.units.length - n, n); }
+  const gone: Unit[] = [], cut = base.length / l.length * .6; for (const a of s.armies) if (a.f === f) { const n = Math.min(a.units.length - 1, Math.floor(a.units.length * cut)); if (n > 0) gone.push(...a.units.splice(a.units.length - n, n)); }
   for (const i of base) { s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.unrest[i] = 0; s.gar[i] = garMax(s, i); } s.rq = s.rq.filter(q => s.owner[q.p] === q.f); s.nob.war[f] = { y: s.year, by: ids, ...(p ? { who: p.id } : {}), name }; delete s.dip.aim[f];
-  if (me) s.log.push(`Wojna domowa! ${name} sięga po tron. Buntują się: ${base.map(i => P[i].name).join(', ')}. Część wojska przeszła do buntowników.`); else say(s, `Wojna domowa: ${fac(f)!.name}. O tron walczy ${name}.`);
+  { const at = [...base].sort((x, y) => s.fort[y] - s.fort[x])[0], u = deploy([...gone, ...base.slice(0, 4).flatMap((): Unit[] => [{ t: 'spear', n: REG, x: 0, s: 1 }, { t: 'levy', n: REG, x: 0, s: 1 }])]); s.armies.push({ id: s.nextId++, f: '', reb: f, at, units: u, name, skill: p ? Math.min(5, Math.round(p.sk.war / 2)) : 2, mp: 0, tac: pickTac(u, r()), siege: null }); }
+  if (me) s.log.push(`Wojna domowa! ${name} sięga po tron. Buntują się: ${base.map(i => P[i].name).join(', ')}. Część wojska przeszła do buntowników, a ich armia rusza w pole.`); else say(s, `Wojna domowa: ${fac(f)!.name}. O tron walczy ${name}.`);
 }
 /** Przywódcy przegrywają: ich miejsca zajmują nowe rody, reszta zapamięta strach. */
 function crush(s: State, by: House[]) { const ids = by.map(h => h.id); for (const i in s.nob.hold) if (s.nob.hold[i].k === 'h' && ids.includes(s.nob.hold[i].id)) delete s.nob.hold[i]; s.nob.h = s.nob.h.filter(h => !ids.includes(h.id)); if (by[0]) for (const h of houses(s, by[0].f)) feel(h, 10); }
@@ -103,12 +122,13 @@ function crush(s: State, by: House[]) { const ids = by.map(h => h.id); for (cons
 export function peril(s: State, f: string) { const w = s.nob.war[f]; if (!w) return 0; const a = rebels(s, f).length, b = lands(s, f).length; return s.year - w.y < 3 || a < b * .5 ? 0 : a >= b ? .6 : .3; }
 export function truceCost(s: State, f: string) { return 100 + 50 * rebels(s, f).length; }
 /** Ugoda: pieniądze i upokorzenie kończą wojnę domową. */
-export function settle(s: State, f: string) { const w = s.nob.war[f], c = truceCost(s, f); if (!w || s.gold[f] < c) return false; s.gold[f] -= c; for (const i of rebels(s, f)) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(8, h.mem); C.burden(s, f, 25); delete s.nob.war[f]; return true; }
+export function settle(s: State, f: string) { const w = s.nob.war[f], c = truceCost(s, f); if (!w || s.gold[f] < c) return false; s.gold[f] -= c; for (const i of rebels(s, f)) give(s, i, f); for (const h of houses(s, f)) h.mem = Math.max(8, h.mem); C.burden(s, f, 25); enlist(s, f); delete s.nob.war[f]; return true; }
 function civilYear(s: State, r: () => number, f: string) {
   const w = s.nob.war[f], me = f === s.player, l = rebels(s, f), n = s.year - w.y; if (!l.length) { crush(s, w.by.flatMap(id => house(s, id) ?? [])); delete s.nob.war[f]; const p = C.person(s, w.who); if (p && p.f === f && s.court.king[f] !== p.id) C.die(s, r, p, ' po klęsce buntu'); if (me) s.log.push('Wojna domowa wygrana. Buntownicy rozbici.'); else say(s, `${fac(f)!.name}: władca pokonuje buntowników.`); return; }
   if (r() < peril(s, f)) { depose(s, r, f, w.who, w.name); if (me) s.log.push(`Przegrywasz wojnę domową. Tron bierze ${C.rulerName(s, f)}. Grasz dalej jako nowy władca.`); else say(s, `${fac(f)!.name}: buntownicy sadzają na tronie nowego władcę, ${C.rulerName(s, f)}.`); return; }
   if (n >= 7) { for (const i of l) delete s.nob.reb[i]; delete s.nob.war[f]; if (me) s.log.push(`Koniec wojny domowej. Odpadają na stałe: ${l.map(i => P[i].name).join(', ')}.`); return; }
-  if (n >= 1 && r() < .3) { const c = [...new Set(l.flatMap(i => P[i].adj))].filter(i => s.owner[i] === f && !isCapital(s, i) && s.unrest[i] > 24 && !besieger(s, i) && !s.armies.some(a => a.f === f && a.at === i)); if (c.length) { const i = pick(r, c); s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.rq = s.rq.filter(q => q.p !== i); s.unrest[i] = 0; s.gar[i] = garMax(s, i); if (me) s.log.push(`${P[i].name} przechodzi na stronę buntowników.`); } }
+  rebelYear(s, r, f); if (s.nob.war[f] !== w) return;
+  if (n >= 1 && r() < .2) { const c = [...new Set(l.flatMap(i => P[i].adj))].filter(i => s.owner[i] === f && !isCapital(s, i) && s.unrest[i] > 24 && !besieger(s, i) && !s.armies.some(a => a.f === f && a.at === i)); if (c.length) { const i = pick(r, c); s.owner[i] = ''; s.nob.reb[i] = f; delete s.nob.hold[i]; s.bq[i] = null; s.rq = s.rq.filter(q => q.p !== i); s.unrest[i] = 0; s.gar[i] = garMax(s, i); if (me) s.log.push(`${P[i].name} przechodzi na stronę buntowników.`); } }
 }
 
 // ---------- rok ----------
@@ -126,6 +146,7 @@ export function nobleYear(s: State) {
     const bad = plotters(s, f), p = n.plot[f], enough = bad.length >= 2 || (bad.length === 1 && hs.length < 3); if (!enough) { if (p) { delete n.plot[f]; if (f === me) s.log.push('Spisek możnych się rozpadł.'); } continue; }
     if (!p) { if (r() < .5) { n.plot[f] = { y: s.year, by: bad.map(h => h.id) }; if (f === me) s.log.push(`Spisek! Przeciw Tobie zmawiają się: ${bad.map(h => h.head).join(', ')}. Masz co najmniej dwa lata.`); } } else { p.by = bad.map(h => h.id); if (s.year - p.y >= 2 && r() < .45) revolt(s, r, f, bad); }
   }
+  s.armies = s.armies.filter(a => a.f || n.war[a.reb!]); // po wojnie domowej armia buntowników się rozchodzi
 }
 /** Zdobycie zbuntowanej ziemi. Własna wraca bez złej sławy. Zwraca true, gdy odbił ją prawowity władca. */
 export function retake(s: State, i: number, f: string) { const o = s.nob.reb[i]; delete s.nob.reb[i]; delete s.nob.hold[i]; if (!o || o !== f) return false; s.unrest[i] = 18; addAggr(s, f, 0); return true; }

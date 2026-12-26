@@ -31,7 +31,13 @@ export const TACS: Record<Tac, { name: string; beats: Tac; hint: string; need: s
   odw: { name: 'Silny odwód', beats: 'flank', hint: 'Dobry na oskrzydlenie, słaby na głęboki środek.', need: '15% ludzi w odwodzie' },
 };
 export const TAC = Object.keys(TACS) as Tac[];
-export interface Side { f: string; units: Unit[]; skill: number; tac: Tac; fort?: number; landing?: boolean; highland?: boolean; up?: number[] }
+export type Wx = 'sun' | 'rain' | 'fog' | 'heat' | 'snow';
+/** fire i cav to mnożniki ostrzału i siły jazdy (szarża i zwarcie), tire zmęczenia. */
+export const WX: Record<Wx, { name: string; fire: number; cav: number; tire: number; hint: string }> = {
+  sun: { name: 'pogodnie', fire: 1, cav: 1, tire: 1, hint: 'Bez wpływu na walkę.' }, rain: { name: 'deszcz', fire: .5, cav: .85, tire: 1, hint: 'Ostrzał −50%, jazda −15%.' },
+  fog: { name: 'mgła', fire: .6, cav: 1, tire: 1, hint: 'Ostrzał −40%, słabsze rozpoznanie. Łatwiej uniknąć bitwy.' }, heat: { name: 'upał', fire: 1, cav: 1, tire: 2, hint: 'Wojsko męczy się dwa razy szybciej.' }, snow: { name: 'śnieg', fire: .85, cav: .75, tire: 1.3, hint: 'Jazda −25%, ostrzał −15%.' },
+};
+export interface Side { f: string; units: Unit[]; skill: number; tac: Tac; wx?: Wx; fort?: number; landing?: boolean; highland?: boolean; up?: number[] }
 export interface Cell { men: number; mor: number; out: boolean }
 export interface Frame { phase: 'start' | 'fire' | 'charge' | 'melee' | 'rout'; c: [Cell[], Cell[]]; lost: [number, number]; ev: string[] }
 export interface Result { win: 0 | 1; held: boolean; frames: Frame[]; start: [number, number]; lost: [number, number]; left: [Unit[], Unit[]]; why: string[] }
@@ -65,7 +71,7 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   const F = S.map(sd => Array.from({ length: nS }, (_, i) => mk(sd, i))), R = S.map(sd => assault ? null : mk(sd, 3)), fled: Unit[][] = [[], []], frames: Frame[] = [], ev: string[] = [];
   const M = { fire: [0, 0], charge: [0, 0], melee: [0, 0], spears: [0, 0], flank: [0, 0], first: null as null | [number, number, string], res: [0, 0] };
   const tac = [a.tac && TACS[a.tac].beats === b.tac ? 1.2 : TACS[b.tac].beats === a.tac ? .85 : 1, 0]; tac[1] = tac[0] === 1.2 ? .85 : tac[0] === .85 ? 1.2 : 1;
-  const lead = S.map(q => 1 + q.skill * .04), fort = b.fort ?? 0;
+  const lead = S.map(q => 1 + q.skill * .04), fort = b.fort ?? 0, wx = WX[b.wx ?? 'sun']; let edge = -1;
   const def = (s: number, c: Sec) => { const n = men(c.u) || 1; return c.u.reduce((t, q) => t + q.n * V(s, q, 'def') * (1 + q.x * .06), 0) / n * (s === 1 ? DEF[terrain] * (1 + fort * .42) * (b.highland ? 1.2 : 1) : 1); };
   // Dzień bitwy sprzyja jednej armii bardziej, a każdy sektor ma własny los.
   const day = [0, 1].map(() => Array.from({ length: 3 }, () => 0)); for (const s of [0, 1]) { const d = (rnd() + rnd() - 1) * DAY; for (const i of [0, 1, 2]) day[s][i] = Math.max(.3, 1 + d + (rnd() + rnd() - 1) * .34); }
@@ -77,20 +83,23 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   const snap = (phase: Frame['phase']) => { frames.push({ phase, c: [0, 1].map(s => [...F[s], ...(R[s] ? [R[s]!] : [])].map(c => ({ men: Math.round(men(c.u)), mor: Math.max(0, Math.round(c.mor)), out: c.out }))) as [Cell[], Cell[]], lost: lost.map(Math.round) as [number, number], ev: ev.splice(0) }); lost = [0, 0]; };
   const reserves = () => { for (const s of [0, 1]) { const r = R[s]; if (!r || r.out || !r.u.length) continue; const c = F[s].map((q, i) => [q, i] as const).filter(([q]) => q.out || q.mor < q.m0 * .45).sort((p, q) => (p[0].out ? -1 : p[0].mor) - (q[0].out ? -1 : q[0].mor))[0]; if (!c) continue; const n = men(c[0].u), m = men(r.u); c[0].mor = (c[0].mor * n * (c[0].out ? 0 : 1) + r.mor * m) / (n + m || 1); c[0].u.push(...r.u); c[0].n0 = Math.max(1, n + m); c[0].out = false; r.u = []; r.out = true; M.res[s] = 1; ev.push(`${s}:odwód wspiera ${SN[c[1]]}`); } };
   const over = () => { const o = F.map(q => q.filter(c => c.out).length); return assault ? o[0] + o[1] > 0 : o[0] >= 2 || o[1] >= 2; };
+  if (!assault) { // manewr: kto lepiej zna teren i wroga, wybiera pole bitwy
+    const sc = S.map(q => q.skill + share(q.units, u => ['light', 'harch'].includes(bt(u.t))) * (b.wx === 'fog' ? 2 : 4) + rnd() * 3); if (Math.abs(sc[0] - sc[1]) > 1.2) { edge = sc[0] > sc[1] ? 0 : 1; lead[edge] *= 1.07; ev.push(`${edge}:lepszy manewr i wybór pola`); }
+  }
   snap('start');
   for (let r = 0; r < 2 && !over(); r++) {
-    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i), sh = c.u.filter(q => V(s, q, 'fire') > 0); if (c.out || t < 0 || !sh.length) return; const l = power(men(sh)) * .02 * avg(s, sh, 'fire') / def(1 - s, F[1 - s][t]) * FIRE[terrain] * tac[s] * lead[s] * luck() * day[s][i]; M.fire[s] += l; h.push([1 - s, t, l, 0]); });
+    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i), sh = c.u.filter(q => V(s, q, 'fire') > 0); if (c.out || t < 0 || !sh.length) return; const l = power(men(sh)) * .02 * avg(s, sh, 'fire') / def(1 - s, F[1 - s][t]) * FIRE[terrain] * wx.fire * tac[s] * lead[s] * luck() * day[s][i]; M.fire[s] += l; h.push([1 - s, t, l, 0]); });
     apply(h, 'ostrzał'); snap('fire');
   }
   if (!assault && !over()) {
     const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => {
       const t = target(s, i), ch = c.u.filter(q => V(s, q, 'charge') >= 3); if (c.out || t < 0 || !ch.length) return; const T = F[1 - s][t], n = men(ch), cav = men(ch.filter(q => UNITS[q.t].kind === 'cav')) / n, sp = share(T.u, q => bt(q.t) === 'spear') + share(T.u, q => q.t === 'levy') * .3;
-      const l = power(n) * .02 * avg(s, ch, 'charge') * (1 - .6 * sp * cav) / def(1 - s, T) * (cav * CAV[terrain] + 1 - cav) * tac[s] * lead[s] * land(s) * luck() * day[s][i], back = Math.min(n, power(men(T.u))) * .02 * avg(1 - s, T.u, 'melee') * (1 + .5 * sp * cav) / def(s, { ...c, u: ch }) * luck();
+      const l = power(n) * .02 * avg(s, ch, 'charge') * (1 - .6 * sp * cav) / def(1 - s, T) * (cav * CAV[terrain] * wx.cav + 1 - cav) * tac[s] * lead[s] * land(s) * luck() * day[s][i], back = Math.min(n, power(men(T.u))) * .02 * avg(1 - s, T.u, 'melee') * (1 + .5 * sp * cav) / def(s, { ...c, u: ch }) * luck();
       M.charge[s] += l; if (sp * cav > .3) M.spears[1 - s] += back; h.push([1 - s, t, l, n * cav > men(T.u) * .15 ? 10 * (1 - .6 * sp) * CAV[terrain] : 0], [s, i, back, 0]);
     }); apply(h, 'szarża'); reserves(); snap('charge');
   }
   for (let r = 0; r < 8 && !over(); r++) {
-    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(s, c.u, 'melee') / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, (fl ? 15 : 0) + (assault ? 0 : r * TIRE)]); });
+    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(s, c.u, 'melee') * (wx.cav < 1 ? 1 - share(c.u, q => UNITS[q.t].kind === 'cav') * (1 - wx.cav) : 1) / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, (fl ? 15 : 0) + (assault ? 0 : r * TIRE * wx.tire)]); });
     apply(h, 'zwarcie'); if (!over()) reserves(); snap('melee');
   }
   const o = F.map(q => q.filter(c => c.out).length), held = !over(), win: 0 | 1 = held ? 1 : assault ? (o[1] ? 0 : 1) : o[0] === o[1] ? (F[0].reduce((t, c) => t + Math.max(0, c.mor), 0) > F[1].reduce((t, c) => t + Math.max(0, c.mor), 0) ? 0 : 1) : o[0] < o[1] ? 0 : 1, L = 1 - win;
@@ -111,6 +120,8 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   if (M.spears[W] > 5) why.push([M.spears[W] / start[L] * 1600, `Włócznicy ${who(W)} odparli szarżę jazdy. Napastnicy stracili ${Math.round(M.spears[W])}.`]);
   if (M.fire[W] > M.fire[L] * 1.3 && M.fire[W] > start[L] * .01) why.push([(M.fire[W] - M.fire[L]) / start[L] * 1100, `Lepszy ostrzał: ${Math.round(M.fire[W])} zabitych wobec ${Math.round(M.fire[L])}.`]);
   if (W === 1 && fort > .4) why.push([fort * 26, `Mury poziomu ${num(fort)} chroniły obrońców.`]); if (W === 1 && DEF[terrain] > 1.05 && !assault) why.push([(DEF[terrain] - 1) * 170, `Teren (${TNAME[terrain]}) pomógł obrońcom.`]);
+  if (edge === W) why.push([17, `Lepszy manewr ${who(W)}: bitwa na wybranym przez niego polu.`]);
+  if (wx.fire < .8 && share(S[L].units, isMis) > .3 && !assault) why.push([share(S[L].units, isMis) * 60, `${b.wx === 'rain' ? 'Deszcz' : 'Mgła'} odebrał${b.wx === 'rain' ? '' : 'a'} siłę strzelcom ${who(L)}.`]); if (wx.cav < .85 && share(S[L].units, q => UNITS[q.t].kind === 'cav') > .35 && !assault) why.push([share(S[L].units, q => UNITS[q.t].kind === 'cav') * 55, `${b.wx === 'rain' ? 'Rozmokła ziemia zatrzymała' : 'Śnieg zatrzymał'} jazdę ${who(L)}.`]);
   if (S[W].skill > S[L].skill + 1) why.push([(S[W].skill - S[L].skill) * 9, `Lepszy dowódca: ${S[W].skill} do ${S[L].skill}.`]); if (W === 1 && a.landing) why.push([25, 'Atakujący walczył prosto po desancie.']);
   if (M.res[W] && !M.res[L]) why.push([24, `Odwód ${who(W)} załatał linię w krytycznej chwili.`]); if (held) why.push([90, 'Atak wytracił impet. Obrońca utrzymał pole.']);
   const q0 = avg(W, S[W].units, 'melee') + def(W, mk(S[W], 0)) * .5, q1 = avg(L, S[L].units, 'melee') + def(L, mk(S[L], 0)) * .5; if (q0 > q1 * 1.12) why.push([(q0 / q1 - 1) * 90, `Lepsze wojsko ${who(W)} w zwarciu.`]);

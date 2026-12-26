@@ -3,6 +3,7 @@ import { cursed, isCat, onWar } from './faith.ts';
 import { FACTIONS } from './factions.ts';
 import { atWar, enemies, fac, grossIncome, key, lands, might, sendHome, type State } from './game.ts';
 import { deed, kin, rule, wedAns } from './people.ts';
+import { blocked } from './siege.ts';
 import { P } from './world.ts';
 export interface Dip { ally: Record<string, number>; trade: Record<string, number>; pass: Record<string, number>; lord: Record<string, string>; since: Record<string, number>; mem: Record<string, [why: string, v: number][]>; aggr: Record<string, number>; score: Record<string, number>; call: Record<string, string>; trib: { from: string; to: string; g: number; until: number }[]; coal: Record<string, string[]>; offers: Offer[]; news: string[]; ap: number; aim: Record<string, { p: number; y: number } | undefined>; hard: number }
 export type Offer = { f: string; k: 'ally' | 'trade' | 'pass' | 'peace' | 'call' | 'coal' | 'vassal' | 'wed'; term?: Term; foe?: string };
@@ -108,6 +109,6 @@ export function bury(s: State, f: string) { const d = D(s); for (const e of enem
 export function onCapture(s: State, i: number, old: string, f: string, capital: boolean) { const mine = P[i].owner === f; addAggr(s, f, mine ? 0 : (old ? 7 : 4) * (GOALS[f].has(i) ? .6 : 1)); if (old) { addScore(s, f, old, capital ? 40 : 20); remember(s, old, f, 'utracone ziemie', -12); } }
 export const tribute = (s: State, f: string) => D(s).trib.reduce((t, q) => t + (q.to === f ? q.g : q.from === f ? -q.g : 0), 0);
 export const vassalFlow = (s: State, f: string) => vassals(s, f).reduce((t, v) => t + Math.round(grossIncome(s, v) * .15), 0) - (D(s).lord[f] ? Math.round(grossIncome(s, f) * .15) : 0);
-export const tradeFlow = (s: State, f: string) => Object.keys(D(s).trade).reduce((t, k) => { const [a, b] = k.split('|'); return a === f || b === f ? t + Math.round(4 + Math.min(grossIncome(s, a), grossIncome(s, b)) * .05) : t; }, 0);
+export const tradeFlow = (s: State, f: string) => Object.keys(D(s).trade).reduce((t, k) => { const [a, b] = k.split('|'); return a === f || b === f ? t + Math.round((4 + Math.min(grossIncome(s, a), grossIncome(s, b)) * .05) * (blocked(s, a) || blocked(s, b) ? .5 : 1)) : t; }, 0);
 /** Zdejmuje przeterminowane umowy i studzi emocje. */
 export function age(s: State) { const d = D(s); d.trib = d.trib.filter(t => t.until > s.year && alive(s, t.from) && alive(s, t.to)); for (const f in d.aggr) d.aggr[f] = Math.max(0, d.aggr[f] * .95 - 1); for (const k in d.mem) { d.mem[k] = d.mem[k].map(q => [q[0], q[1] * .93] as [string, number]).filter(q => Math.abs(q[1]) >= 1); if (!d.mem[k].length) delete d.mem[k]; } for (const k in s.truce) if (s.truce[k] <= s.year) delete s.truce[k]; for (const k in s.wars) { d.score[k] = (d.score[k] ?? 0) * .97; const [a, b] = k.split('|'); for (const [x, y] of [[a, b], [b, a]]) for (const q of s.armies) if (q.f === x && q.siege !== null && s.owner[q.at] === y) addScore(s, x, y, 3); } }
