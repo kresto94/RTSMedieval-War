@@ -8,16 +8,19 @@ import { rebels } from './nobles.ts';
 import { assault, atWar, besieger, budget, buildBlock, buildCost, buyShip, chance, culture, dist, enemies, fac, foesAt, isCapital, lands, march, might, PATTERN, power, reach, recruit, recruitBlock, roll, SEA_RANGE, shipMax, siegeRate, split, startBuild, startUp, upCost, supply, type Army, type BId, type State } from './game.ts';
 import { P } from './world.ts';
 /** Śmiałość wobec gracza zależnie od poziomu: łatwy, zwykły, trudny, legenda. */
-const NERVE = [.6, 1, 1.2, 1.3];
+const NERVE = [.65, .9, 1.15, 1.3];
+/** Na wyższych poziomach rywale czekają, aż ktoś inny zwiąże gracza wojną. */
+const bold = (s: State, o: string) => o === s.player ? NERVE[s.dip.hard] * (enemies(s, o).length ? [.75, 1, 1.15, 1.3][s.dip.hard] : 1) : 1;
 
 // ---------- wybór celu ----------
-export function wish(s: State, f: string, i: number) { const o = s.owner[i], inc = s.pop[i] * (.05 + .015 * P[i].fert); return 8 + inc * .7 + (P[i].owner === f ? 34 : X.GOALS[f].has(i) ? 26 : 0) + (s.nob.reb[i] === f ? 45 : 0) - s.fort[i] * 5 - (P[i].faith !== fac(f)!.faith ? 5 : 0) + P[i].adj.filter(n => s.owner[n] === f).length * 4 - (o ? 4 : 0); }
+export function wish(s: State, f: string, i: number) { const o = s.owner[i], inc = s.pop[i] * (.05 + .015 * P[i].fert); return 8 + inc * .7 + (P[i].owner === f ? 34 : X.GOALS[f].has(i) ? 32 : 0) + (s.nob.reb[i] === f ? 45 : 0) - s.fort[i] * 5 - (P[i].faith !== fac(f)!.faith ? 5 : 0) + P[i].adj.filter(n => s.owner[n] === f).length * 4 - (o ? 4 : 0); }
 function nearSea(s: State, f: string, i: number) { return P[i].port && P[i].sea.some(([n, km]) => km <= Math.min(700, SEA_RANGE) && s.owner[n] === f); }
 function chooseAim(s: State, f: string, r: () => number) {
+  if (f === 'pap' && lands(s, f).length >= 3 && !enemies(s, f).length) return -1; // papież broni ziem, nie buduje imperium
   const l = lands(s, f), foes = enemies(s, f), my = X.strength(s, f), cand = new Set<number>(), fleet = shipMax(s, f) >= 3; for (const i of l) { for (const n of P[i].adj) if (s.owner[n] !== f) cand.add(n); if (fleet && P[i].port) for (const [n, km] of P[i].sea) if (km <= 700 && s.owner[n] !== f) cand.add(n); }
   const civil = s.nob.war[f] && !foes.length ? new Set(rebels(s, f)) : null; let best = -1, top = 12; for (const i of cand) { if (civil && !civil.has(i)) continue;
     const o = s.owner[i]; if (o && X.access(s, f, o)) continue; if (foes.length && !foes.includes(o) && o) continue; let w = wish(s, f, i) + r() * 10 - (P[i].adj.some(n => s.owner[n] === f) ? 0 : 8);
-    if (o && !foes.includes(o)) { if (X.warStop(s, f, o)) continue; const c = X.casus(s, f, o), op = X.opinion(s, f, o), k = my / X.bloc(s, o, f) * nerve(s, f, c, fac(o)!.faith === fac(f)!.faith) * (o === s.player ? NERVE[s.dip.hard] : 1); if (o === 'pap' && fac(f)!.faith === 'cat' && r() < .85) continue; if (op > 30 || k < (c ? 1.05 : 1.45)) continue; w += Math.min(14, (k - 1) * 12) - op * .15 - (c ? 0 : 12) - s.dip.aggr[f] * .5; }
+    if (o && !foes.includes(o)) { if (X.warStop(s, f, o)) continue; const c = X.casus(s, f, o), op = X.opinion(s, f, o), k = my / X.bloc(s, o, f) * nerve(s, f, c, fac(o)!.faith === fac(f)!.faith) * bold(s, o); if (o === 'pap' && fac(f)!.faith === 'cat' && r() < .95) continue; if (op > 30 || k < (c ? 1.05 : 1.45)) continue; w += Math.min(14, (k - 1) * 12) - op * .15 - (c ? 0 : 12) - s.dip.aggr[f] * .5; }
     if (!o) { if (my < s.gar[i] / 250 * 9 + s.fort[i] * 10) continue; w -= s.dip.aggr[f] * .25; } if (l.length >= 12) w -= (l.length - 11) * 4; if (besieger(s, i)) w -= 20; if (w > top) { top = w; best = i; }
   } return best;
 }
@@ -60,8 +63,8 @@ function army(s: State, f: string) {
 /** Jeden rok państwa sterowanego przez komputer. */
 export function aiTurn(s: State, f: string) {
   const r = roll(s), d = s.dip, foes = enemies(s, f), a = d.aim[f];
-  if (a && (s.owner[a.p] === f || s.year - a.y > (foes.length ? 9 : 6) || X.access(s, f, s.owner[a.p]))) delete d.aim[f]; if (!d.aim[f] && (foes.length || r() < .35 + (a ? .3 : 0)) && !(d.lord[f] && !foes.length)) { const i = chooseAim(s, f, r); if (i >= 0) d.aim[f] = { p: i, y: s.year }; }
-  const g = d.aim[f]; if (g && !foes.length && s.year > g.y) { const o = s.owner[g.p]; if (o && !atWar(s, f, o)) { const k = X.strength(s, f) / X.bloc(s, o, f) * (o === s.player ? NERVE[d.hard] : 1); if (X.warStop(s, f, o) || k < (X.casus(s, f, o) ? 1 : 1.4)) delete d.aim[f]; else if (r() < .55 && s.gold[f] > 60) { X.startWar(s, f, o); if (atWar(s, f, o)) for (const q of X.allies(s, f)) if (q !== s.player) X.askHelp(s, q, f, o); } } }
+  if (a && (s.owner[a.p] === f || s.year - a.y > (foes.length ? 9 : 6) || X.access(s, f, s.owner[a.p]))) delete d.aim[f]; if (!d.aim[f] && (foes.length || r() < .28 + (a ? .3 : 0)) && !(d.lord[f] && !foes.length)) { const i = chooseAim(s, f, r); if (i >= 0) d.aim[f] = { p: i, y: s.year }; }
+  const g = d.aim[f]; if (g && !foes.length && s.year > g.y) { const o = s.owner[g.p]; if (o && !atWar(s, f, o)) { const k = X.strength(s, f) / X.bloc(s, o, f) * bold(s, o); if (X.warStop(s, f, o) || k < (X.casus(s, f, o) ? 1 : 1.4)) delete d.aim[f]; else if (r() < .42 && s.gold[f] > 60) { X.startWar(s, f, o); if (atWar(s, f, o)) for (const q of X.allies(s, f)) if (q !== s.player) X.askHelp(s, q, f, o); } } }
   economy(s, f, r); army(s, f);
 }
 

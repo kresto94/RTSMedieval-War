@@ -231,7 +231,7 @@ Każdy etap kończy się grywalną wersją z linkiem do otwarcia na telefonie.
 | 3. Przeciwnicy | AI, stosunki, umowy, koalicje, wasale | 100 lat bez gracza bez błędu i bez jednego hegemona |
 | 4. Ludzie i wiara | rody, dziedziczenie, małżeństwa, papież, krucjaty | sukcesja działa u każdej frakcji |
 | 5. Treść (zrobione) | 120 wydarzeń, cele dziejowe, jednostki specjalne, samouczek, muzyka | każde z 15 państw da się wygrać |
-| 6. Balans i wydanie | zbiorcze poprawki, strojenie, APK | lista z `DO_POPRAWY.md` pusta lub świadomie odłożona |
+| 6. Balans (zrobiony) i wydanie | zbiorcze poprawki, strojenie, APK | lista z `DO_POPRAWY.md` pusta lub świadomie odłożona |
 
 ### Miary balansu (200 kampanii AI, 100 tur każda)
 - Żadna frakcja nie przekracza 25% mapy w ponad 10% kampanii.

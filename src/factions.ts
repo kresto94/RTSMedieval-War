@@ -3,7 +3,7 @@ export interface Faction { id: string; name: string; adj: string; color: string;
 /** Stan na 1080 r. Pola trait i goal mają tylko państwa grywalne. */
 export const FACTIONS: Faction[] = [
   { id: 'pol', name: 'Polska', adj: 'polskie', color: '#cf2b49', faith: 'cat', ruler: 'Władysław I Herman', title: 'książę', hard: 2, trait: 'Drużyna: tańsza jazda', goal: 'Odzyskaj koronę i przyłącz Pomorze', capital: 'Kraków', gold: 900 },
-  { id: 'hre', name: 'Cesarstwo', adj: 'cesarskie', color: '#54504c', faith: 'cat', ruler: 'Henryk IV', title: 'król Niemiec', hard: 3, trait: 'Książęta: silny pobór, częste bunty', goal: 'Koronuj się w Rzymie i złam opozycję', capital: 'Frankfurt', gold: 1800 },
+  { id: 'hre', name: 'Cesarstwo', adj: 'cesarskie', color: '#54504c', faith: 'cat', ruler: 'Henryk IV', title: 'król Niemiec', hard: 3, trait: 'Książęta: silny pobór, częste bunty', goal: 'Koronuj się w Rzymie i złam opozycję', capital: 'Frankfurt', gold: 1200 },
   { id: 'fra', name: 'Francja', adj: 'francuskie', color: '#3563c4', faith: 'cat', ruler: 'Filip I', title: 'król', hard: 3, trait: 'Lenna: tańsze wcielanie wasali', goal: 'Zjednocz ziemie francuskie', capital: 'Paryż', gold: 900 },
   { id: 'eng', name: 'Anglia', adj: 'angielskie', color: '#e0602c', faith: 'cat', ruler: 'Wilhelm I', title: 'król', hard: 1, trait: 'Księga ziem: wyższy podatek', goal: 'Podbij Walię, Szkocję i Irlandię', capital: 'Londyn', gold: 1500 },
   { id: 'sco', name: 'Szkocja', adj: 'szkockie', color: '#f2a93b', faith: 'cat', ruler: 'Malcolm III', title: 'król', hard: 3, trait: 'Góry: premia obronna u siebie', goal: 'Zdobądź Nortumbrię i wyspy', capital: 'Edynburg', gold: 500 },

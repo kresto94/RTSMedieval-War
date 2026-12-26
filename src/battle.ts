@@ -52,6 +52,8 @@ export function deploy(units: Unit[]): Unit[] {
 export function pickTac(u: Unit[], r: number): Tac { const o = TAC.filter(t => canTac(u, t)); return o.length ? o[Math.floor(r * o.length)] : 'mur'; }
 const WIDTH: Record<Terrain, number> = { p: 2400, s: 2800, d: 2600, h: 1800, f: 1500, w: 1200, m: 1000 };
 const CAV: Record<Terrain, number> = { p: 1, s: 1.1, d: 1, h: .8, f: .5, w: .4, m: .45 }, FIRE: Record<Terrain, number> = { p: 1, s: 1, d: 1, h: 1, f: .6, w: .9, m: .8 }, DEF: Record<Terrain, number> = { p: 1, s: 1, d: 1, h: 1.12, f: 1.08, w: 1.15, m: 1.25 };
+/** Rozrzut szczęścia całej armii i zmęczenie, które z każdą rundą zwarcia odbiera ducha obu stronom. Na murach nie działa: inaczej każda twierdza padałaby w jednym szturmie. */
+const DAY = 1, TIRE = 2;
 interface Sec { u: Unit[]; mor: number; m0: number; n0: number; out: boolean }
 export const TNAME: Record<Terrain, string> = { p: 'równina', s: 'step', d: 'pustynia', h: 'wzgórza', f: 'las', w: 'mokradła', m: 'góry' };
 const SN = ['lewe skrzydło', 'środek', 'prawe skrzydło'];
@@ -66,7 +68,7 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
   const lead = S.map(q => 1 + q.skill * .04), fort = b.fort ?? 0;
   const def = (s: number, c: Sec) => { const n = men(c.u) || 1; return c.u.reduce((t, q) => t + q.n * V(s, q, 'def') * (1 + q.x * .06), 0) / n * (s === 1 ? DEF[terrain] * (1 + fort * .42) * (b.highland ? 1.2 : 1) : 1); };
   // Dzień bitwy sprzyja jednej armii bardziej, a każdy sektor ma własny los.
-  const day = [0, 1].map(() => Array.from({ length: 3 }, () => 0)); for (const s of [0, 1]) { const d = (rnd() + rnd() - 1) * .30; for (const i of [0, 1, 2]) day[s][i] = 1 + d + (rnd() + rnd() - 1) * .34; }
+  const day = [0, 1].map(() => Array.from({ length: 3 }, () => 0)); for (const s of [0, 1]) { const d = (rnd() + rnd() - 1) * DAY; for (const i of [0, 1, 2]) day[s][i] = Math.max(.3, 1 + d + (rnd() + rnd() - 1) * .34); }
   const luck = () => .85 + rnd() * .3, avg = (s: number, u: Unit[], k: 'melee' | 'fire' | 'charge') => u.reduce((t, q) => t + q.n * V(s, q, k) * (1 + q.x * .07), 0) / (men(u) || 1);
   const power = (n: number) => Math.min(width, n) + Math.max(0, n - width) * .25, land = (s: number) => s === 0 && a.landing ? .85 : 1;
   type Hit = [side: number, sec: number, loss: number, mor: number]; let lost: [number, number] = [0, 0];
@@ -88,7 +90,7 @@ export function fight(a: Side, b: Side, terrain: Terrain, rnd: () => number, ass
     }); apply(h, 'szarża'); reserves(); snap('charge');
   }
   for (let r = 0; r < 8 && !over(); r++) {
-    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(s, c.u, 'melee') / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, fl ? 15 : 0]); });
+    const h: Hit[] = []; for (const s of [0, 1]) F[s].forEach((c, i) => { const t = target(s, i); if (c.out || t < 0) return; const fl = t !== i, l = power(men(c.u)) * .02 * avg(s, c.u, 'melee') / (def(1 - s, F[1 - s][t]) * (fl ? .6 : 1)) * tac[s] * lead[s] * land(s) * luck() * day[s][i]; M.melee[s] += l; if (fl) M.flank[s]++; h.push([1 - s, t, l, (fl ? 15 : 0) + (assault ? 0 : r * TIRE)]); });
     apply(h, 'zwarcie'); if (!over()) reserves(); snap('melee');
   }
   const o = F.map(q => q.filter(c => c.out).length), held = !over(), win: 0 | 1 = held ? 1 : assault ? (o[1] ? 0 : 1) : o[0] === o[1] ? (F[0].reduce((t, c) => t + Math.max(0, c.mor), 0) > F[1].reduce((t, c) => t + Math.max(0, c.mor), 0) ? 0 : 1) : o[0] < o[1] ? 0 : 1, L = 1 - win;

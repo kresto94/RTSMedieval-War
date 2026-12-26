@@ -17,7 +17,7 @@ export interface Ask { h: number; k: AskKind; i?: number; who?: number }
 export interface Civil { y: number; by: number[]; who?: number; name: string }
 export interface Nob { law: Record<string, Law>; will: Record<string, number>; h: House[]; hold: Record<number, { k: 'h' | 'p'; id: number }>; ask: Ask | null; plot: Record<string, { y: number; by: number[] }>; war: Record<string, Civil>; reb: Record<number, string>; vow: { t: number; y: number } | null; nid: number }
 export const NO_NOB = (): Nob => ({ law: {}, will: {}, h: [], hold: {}, ask: null, plot: {}, war: {}, reb: {}, vow: null, nid: 1 });
-export const GOLD_ASK = 120, GIFT = 80, SPY = 40, LAW_COST = 300, BUYOUT = 150, ANGRY = 30;
+export const GOLD_ASK = 120, GIFT = 80, SPY = 40, LAW_COST = 300, BUYOUT = 150, ANGRY = 34;
 const LAW0: Record<string, Law> = { pol: 'sen', rus: 'sen', hre: 'elek', den: 'elek', nor: 'elek', swe: 'elek', wal: 'elek', ire: 'elek', rum: 'elek', alm: 'elek', ven: 'wyb', pap: 'wyb' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), pick = <T>(r: () => number, l: T[]) => l[Math.floor(r() * l.length)];
 
@@ -30,7 +30,7 @@ export const rebels = (s: State, f: string) => Object.keys(s.nob.reb).map(Number
 /** Wierność rodu 0-100 z powodami. Te same reguły dla gracza i komputera. */
 export function loyWhy(s: State, h: House): [string, number][] {
   const f = h.f, w: [string, number][] = [], n = lands(s, f).length, k = C.king(s, f), d = C.rule(s, f, 'dip') - 5, t = s.tax[f];
-  if (d) w.push([d > 0 ? 'zręczny władca' : 'niezręczny władca', d * 3]); if (t !== 1) w.push([t ? 'wysoki podatek' : 'niski podatek', t ? -14 : 8]); if (h.amb) w.push(['ambicja rodu', -5 * h.amb]);
+  if (d) w.push([d > 0 ? 'zręczny władca' : 'niezręczny władca', d * 3]); if (t !== 1) w.push([t ? 'wysoki podatek' : 'niski podatek', t ? -16 : 8]); if (h.amb) w.push(['ambicja rodu', -5 * h.amb]);
   if ((s.court.shaky[f] ?? 0) > s.year) w.push(['chwiejny tron', -10]); if (k && C.ageOf(s, k) < 16) w.push(['dziecko na tronie', -8]); if (n > 12) w.push(['za duże państwo', -Math.min(24, (n - 12) * 2)]);
   if (s.gold[f] < 0) w.push(['długi skarbu', -10]); if (C.load(s, f) >= 75) w.push(['władca u kresu sił', -8]); if (f === 'hre') w.push(['dumni książęta', -6]); w.push(...loyBy(s, f), ...goalLoy(s, f));
   if (Object.values(s.nob.hold).some(q => q.k === 'h' && q.id === h.id)) w.push(['nadane lenno', 16]); const m = Math.round(h.mem); if (m) w.push([m > 0 ? 'pamięć o łaskach' : 'pamięć o krzywdach', m]); return w;
@@ -80,7 +80,7 @@ export function agree(s: State, a: Ask) {
   if (a.k === 'land') { s.nob.hold[a.i!] = { k: 'h', id: h.id }; feel(h, 8); h.favor = Math.min(2, h.favor + 1); } if (a.k === 'tax') { s.tax[f] = Math.max(0, s.tax[f] - 1); if (f === s.player) s.nob.vow = { t: s.tax[f], y: s.year + 5 }; for (const q of houses(s, f)) feel(q, q === h ? 12 : 3); }
   if (a.k === 'heir') { s.nob.will[f] = a.who!; feel(h, 14); h.favor = Math.min(2, h.favor + 1); C.burden(s, f, 6); } return true;
 }
-export function refuse(s: State, a: Ask, how: 'no' | 'favor' | 'secret' = 'no') { const h = house(s, a.h); if (!h) return; if (how === 'favor' && h.favor) { h.favor--; feel(h, -2); } else if (how === 'secret' && h.secret) { h.secret = false; feel(h, -6); } else feel(h, -16); }
+export function refuse(s: State, a: Ask, how: 'no' | 'favor' | 'secret' = 'no') { const h = house(s, a.h); if (!h) return; if (how === 'favor' && h.favor) { h.favor--; feel(h, -2); } else if (how === 'secret' && h.secret) { h.secret = false; feel(h, -6); } else { feel(h, -20); for (const q of houses(s, h.f)) if (q !== h) feel(q, -6); } }
 
 // ---------- wojna domowa ----------
 const plotters = (s: State, f: string) => houses(s, f).filter(h => h.mute <= s.year && loyalty(s, h) < ANGRY);
@@ -119,12 +119,12 @@ export function nobleYear(s: State) {
   for (const i in n.hold) { const q = n.hold[i], o = s.owner[i]; if (!o || (q.k === 'h' ? house(s, q.id)?.f !== o : C.person(s, q.id)?.f !== o || s.court.king[o] === q.id)) delete n.hold[i]; } for (const f in n.will) if (C.person(s, n.will[f])?.f !== f) delete n.will[f];
   for (const { id: f } of FACTIONS) { const l = lands(s, f); if (!l.length || f === 'pap') continue;
     if (houses(s, f).length < want(l.length) && r() < .3) raise(s, r, f);
-    for (const h of houses(s, f)) { h.mem *= .9; const y = s.year - h.born; if (y > 48 && r() < (y - 45) / 160) { const old = h.head; h.head = headName(s, r, f); h.born = s.year - 20 - Math.floor(r() * 15); h.amb = Math.floor(r() * 3); h.mem *= .5; h.secret = false; if (f === me) s.court.news.push(`Umiera ${old}, pan: ${P[h.seat].name}. Rodem kieruje ${h.head}.`); } }
+    for (const h of houses(s, f)) { h.mem *= .93; const y = s.year - h.born; if (y > 48 && r() < (y - 45) / 160) { const old = h.head; h.head = headName(s, r, f); h.born = s.year - 20 - Math.floor(r() * 15); h.amb = Math.floor(r() * 3); h.mem *= .5; h.secret = false; if (f === me) s.court.news.push(`Umiera ${old}, pan: ${P[h.seat].name}. Rodem kieruje ${h.head}.`); } }
     if (n.war[f]) { civilYear(s, r, f); continue; }
-    const hs = houses(s, f); if (hs.length && r() < .34) { const h = [...hs].sort((a, b) => loyalty(s, a) - loyalty(s, b))[r() < .5 ? 0 : Math.floor(r() * hs.length)], a = makeAsk(s, r, h); if (a) { if (f === me) n.ask = a; else { const L = loyalty(s, h); if (L < 48 && (a.k !== 'gold' || s.gold[f] > 300) && (a.k !== 'land' || l.length > 5) && r() < .75) agree(s, a); else refuse(s, a, h.favor ? 'favor' : 'no'); } } }
-    if (f !== me) { const w = hs.find(h => loyalty(s, h) < 34); if (w && s.gold[f] > 380 && r() < .5) giftHouse(s, w); if (lawOf(s, f) === 'sen' && s.gold[f] > 700 && r() < .04) setLaw(s, f); }
+    const hs = houses(s, f); if (hs.length && r() < .34) { const h = [...hs].sort((a, b) => loyalty(s, a) - loyalty(s, b))[r() < .5 ? 0 : Math.floor(r() * hs.length)], a = makeAsk(s, r, h); if (a) { if (f === me) n.ask = a; else { const L = loyalty(s, h); if (L < 64 && (a.k !== 'gold' || s.gold[f] > 200) && (a.k !== 'land' || l.length > 4) && r() < .9) agree(s, a); else refuse(s, a, h.favor ? 'favor' : 'no'); } } }
+    if (f !== me) { const w = hs.find(h => loyalty(s, h) < ANGRY + 6); if (w && s.gold[f] > 260 && r() < .6) giftHouse(s, w); if (lawOf(s, f) === 'sen' && s.gold[f] > 700 && r() < .04) setLaw(s, f); }
     const bad = plotters(s, f), p = n.plot[f], enough = bad.length >= 2 || (bad.length === 1 && hs.length < 3); if (!enough) { if (p) { delete n.plot[f]; if (f === me) s.log.push('Spisek możnych się rozpadł.'); } continue; }
-    if (!p) { if (r() < .4) { n.plot[f] = { y: s.year, by: bad.map(h => h.id) }; if (f === me) s.log.push(`Spisek! Przeciw Tobie zmawiają się: ${bad.map(h => h.head).join(', ')}. Masz co najmniej dwa lata.`); } } else { p.by = bad.map(h => h.id); if (s.year - p.y >= 2 && r() < .45) revolt(s, r, f, bad); }
+    if (!p) { if (r() < .5) { n.plot[f] = { y: s.year, by: bad.map(h => h.id) }; if (f === me) s.log.push(`Spisek! Przeciw Tobie zmawiają się: ${bad.map(h => h.head).join(', ')}. Masz co najmniej dwa lata.`); } } else { p.by = bad.map(h => h.id); if (s.year - p.y >= 2 && r() < .45) revolt(s, r, f, bad); }
   }
 }
 /** Zdobycie zbuntowanej ziemi. Własna wraca bez złej sławy. Zwraca true, gdy odbił ją prawowity władca. */
