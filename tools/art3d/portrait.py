@@ -108,7 +108,7 @@ def front(P,lift):
     return R_
 def portrait(job,out):
     cu,age,sex,seed,hat=job['cu'],job['age'],job['sex'],job['seed'],job['hat'];rng=np.random.default_rng(seed*97+len(cu)*7+ord(cu[0])*3+int(sex)*1000);s=reset(job.get('w',320),job.get('h',360),job.get('spp',56),True,.12);world((.22,.21,.23),.55)
-    fs=job.get('fs') if sex and age>=13 else ('kid' if sex else None);sx='female' if sex else 'male';ex_={};U=lambda a,b:float(rng.uniform(a,b))
+    fs=job.get('fs',None if age>=13 else 'kid') if sex else None;sx='female' if sex else 'male';ex_={};U=lambda a,b:float(rng.uniform(a,b))
     ex_=fc.features(rng,seed,sex,age)
     if age<5:base,mix='baby',('child',(age/5)*.6)
     elif age<13:base,mix='child',None
@@ -127,9 +127,9 @@ def portrait(job,out):
     bald=not sex and age>52 and seed%3==0
     if bald:keep=P0[:,2]<top-.055;P0,Nn=P0[keep],Nn[keep]
     if age<2:ln=.012
-    elif sex:ln=(.012 if cover else .17 if fs!='loose' else .30)
+    elif sex:ln=(.012 if cover else .17 if fs not in('loose','wreath') else .30 if age>=13 else .20)
     else:ln={'west':.13,'slav':.12,'nord':.20,'celt':.21,'rus':.13,'byz':.10,'ital':.075,'isl':.05}[cu]*U(.8,1.2)*(.6 if age<13 else 1)
-    rz=max(rx,ry)*1.02;cs=np.array([hc_[0],hc_[1],top-rz]);RR=np.array([rx,ry,rz]);hatz=top-.075 if hat not in('none',) and not(sex and fs in('braids','loose','crownbraid')) else 9.;tied=sex and fs in('braids','crownbraid','kid','cap','open');sty=seed%4 if not sex else 1
+    rz=max(rx,ry)*1.02;cs=np.array([hc_[0],hc_[1],top-rz]);RR=np.array([rx,ry,rz]);hatz=top-.075 if hat not in('none',) and not(sex and fs in('braids','loose','crownbraid','wreath','bun')) else 9.;tied=sex and fs in('braids','crownbraid','kid','cap','open','bun');sty=seed%4 if not sex else 1
     closed=hat in('fur','cap','tiara','corno','turban')
     if closed and not cover:q_=P0[:,2]<top-.078;P0,Nn=P0[q_],Nn[q_]          # pod czapką nie ma włosów, wystają tylko boki i tył
     if not cover and age>=2:
@@ -137,7 +137,7 @@ def portrait(job,out):
         short=ln<.09
         if tied:                                                    # przedziałek, gładko do karku
             D0=GN*.10+np.c_[sx_*.85,.75*np.ones(len(G0)),-.35*np.ones(len(G0))];Lg=.135*rng.uniform(.85,1.05,len(G0));kw=dict(grav=.34,wave=.002,curl=0,clump=.45,frizz=.0009)
-            if fs=='crownbraid':D0=GN*.12+np.c_[sx_*.15,np.ones(len(G0)),.10*np.ones(len(G0))];Lg=Lg*.9
+            if fs in('crownbraid','bun'):D0=GN*.12+np.c_[sx_*.15,np.ones(len(G0)),.10*np.ones(len(G0))];Lg=Lg*.9
         elif short or sty==3 and cu in('west','ital','byz','isl'):   # krótko przycięte, grzywka na czoło
             D0=GN*.5+np.c_[(G0[:,0]-hc_[0])*3,-fy*.9-.15,-np.ones(len(G0))*.25];Lg=np.where(fy>.25,.050,.062)*rng.uniform(.85,1.15,len(G0));kw=dict(grav=.10,wave=.003,curl=.0035 if cu in('byz','ital','isl') else .001,clump=.62,frizz=.0022)
             if hat!='none':D0=GN*.12+np.c_[sx_*.25,.55*np.ones(len(G0)),-.8*np.ones(len(G0))];Lg=Lg*np.where(G0[:,2]>top-.085,.42,.8);kw=dict(grav=.30,wave=.002,curl=.0012,clump=.5,frizz=.0010)
@@ -145,7 +145,7 @@ def portrait(job,out):
             D0=GN*.45+np.c_[sx_*.25,np.ones(len(G0))*1.0,hi*.15];Lg=ln*1.15*rng.uniform(.85,1.1,len(G0));kw=dict(grav=.38,wave=.006,curl=0,clump=.72,frizz=.0016)
         else:                                                       # przedziałek i pasma na boki
             D0=GN*.20+np.c_[sx_*1.0,.42*np.ones(len(G0))+fy*.25,-.05*np.ones(len(G0))];Lg=ln*1.1*rng.uniform(.82,1.1,len(G0));kw=dict(grav=.52,wave={'celt':.012,'byz':.010,'ital':.009,'west':.007}.get(cu,.005)*(1.3 if seed%2 else .6),curl=.004 if cu in('celt','byz') and seed%2 else 0,clump=.70,frizz=.0018)
-        if fs=='loose':D0=GN*.12+np.c_[sx_*.55,.55*np.ones(len(G0)),-.35*np.ones(len(G0))];kw=dict(grav=.85,wave=.009 if seed%2 else .004,curl=.0,clump=.62,frizz=.0014)
+        if fs in('loose','wreath'):D0=GN*.12+np.c_[sx_*.55,.55*np.ones(len(G0)),-.35*np.ones(len(G0))];kw=dict(grav=.85,wave=.009 if seed%2 else .004,curl=.0,clump=.62,frizz=.0014)
         fc.locks('hair',P0+Nn*.0004,G0,D0,Lg,hm,rng,.00036,14,skull=(cs,RR,(hatz,1.015,1.04 if short or tied else 1.055)+((1,) if short or sty==3 and cu in('west','ital','byz','isl') else ())),**kw)
     rngw=float(rng.uniform(-.2,.45))*(1 if not sex else .5)
     def bk(q):
@@ -203,8 +203,14 @@ def portrait(job,out):
         hd_=E['head'][0];bk_=np.array([hc_[0],hc_[1],top]);side=lambda q,x,y,z:bk_+R@np.array([q*x,y,z]);rib=m.cloth(c1)
         if fs in('braids','cap','kid') or fs=='open' and seed%2:
             for q in(-1,1):
-                x0=nk[0];lo=front([(x0+q*(.088-.010*k),nk[1],nk[2]-.035-.045*k) for k in range(6)],.013 if cu not in fur_c or cu=='celt' else .026);C=fc.braid([side(q,rx*.93,.030,-.120),side(q,rx*1.0,.018,-.165),side(q,rx*.98,-.005,-.205),*lo],hm,rng,.0165 if fs!='kid' else .013);rib_=C[-9];hem([rib_+np.array([math.cos(e)*.012,math.sin(e)*.012-.002,0]) for e in np.linspace(0,6.283,14)],.0035,rib)
+                x0=nk[0];lo=front([(x0+q*(.088-.010*k),nk[1],nk[2]-.035-.045*k) for k in range(6)],.013 if cu not in fur_c or cu=='celt' else .026);C=fc.braid([side(q,rx*.93,.030,-.120),side(q,rx*1.0,.018,-.165),side(q,rx*.98,-.005,-.205),*lo],hm,rng,.0165 if age>=13 else .0125);rib_=C[-9];hem([rib_+np.array([math.cos(e)*.012,math.sin(e)*.012-.002,0]) for e in np.linspace(0,6.283,14)],.0035,rib)
         if fs=='crownbraid':fc.braid([side(1,rx*1.04*math.cos(e),ry*1.02*math.sin(e),-.050-.012*math.sin(e)) for e in np.linspace(-1.2,5.2,50)],hm,rng,.0185,taper=.95);[ball(side(1,rx*1.17*math.cos(e),ry*1.15*math.sin(e),-.050-.012*math.sin(e)),.0042,m.flat('#f3ebdc',.2)) for e in np.linspace(-2.9,-.25,9)]
+        if fs=='bun':
+            for q in(-1,1):fc.braid([side(q,rx*.86+.021*math.cos(e)*(1-e/40),.030+.030*math.sin(e)*(1-e/40),-.055+.030*math.cos(e)) for e in np.linspace(0,15,60)],hm,rng,.012,taper=.8);hem([side(q,rx*.86+.012*math.cos(e),.030,-.055+.036*math.sin(e)) for e in np.linspace(0,6.283,20)],.0032,rib)
+        if fs=='wreath' and not job.get('rule'):      # wianek
+            gr=m.cloth('#4d7a35');[hem([(c[0]+rx*1.09*math.cos(e)+.003*math.cos(e*9+k),c[1]+ry*1.06*math.sin(e)+.003*math.sin(e*9+k),top-.052-.10*math.sin(e)*ry+.005*math.sin(e*7+k*2)) for e in np.linspace(0,6.283,90)],.0034,gr) for k in range(3)]
+            for k in range(17):
+                e=k/17*6.283-math.pi/2;o_=np.array([c[0]+rx*1.13*math.cos(e),c[1]+ry*1.10*math.sin(e),top-.052-.10*math.sin(e)*ry]);fl_=m.flat([['#f3ead2','#d8484a','#5f7fc8'],['#e9c24a','#f3ead2','#c06a9a'],['#d8484a','#e9c24a','#f3ead2']][seed%3][k%3],.6);u_=np.array([-math.sin(e),math.cos(e),0]);[ball(o_+u_*.0062*math.cos(a_)+np.array([0,0,.0062*math.sin(a_)]),.0046,fl_) for a_ in np.linspace(0,6.283,6)[:-1]];ball(o_+np.array([math.cos(e),math.sin(e),0])*.003,.0034,m.flat('#e0a52c',.5))
         if fs in('braids','loose') and not job.get('rule'):
             if seed%2:ring(top-.058,.006,rx*1.08,ry*1.05,c,m.gold(),-.10);ball((c[0],c[1]-ry*1.07,top-.052+ry*.1),.0062,m.flat(['#a3121f','#1d4fa0','#136b45'][seed%3],.06),(1,.6,1.2))
             else:ring(top-.060,.015,rx*1.08,ry*1.05,c,trim,-.10)

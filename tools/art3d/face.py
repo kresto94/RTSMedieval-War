@@ -32,16 +32,17 @@ MOOD=[
 def features(rng,seed,sex,age):
     U=lambda a,b:float(rng.uniform(a,b));e={}
     def put(n,k):e[n]=e.get(n,0)+k
-    kid=.35 if age<13 else .7 if age<19 else 1.;fem=.78 if sex else 1.;TY=FTYPES if sex else TYPES;a=seed%8;b=int(rng.integers(8))
+    kid=(.62 if sex else .35) if age<13 else .7 if age<19 else 1.;fem=.78 if sex else 1.;TY=FTYPES if sex else TYPES;a=seed%8;b=int(rng.integers(8))
     for t,k in((TY[a],1.),(TY[b],.35 if sex else .45)):
         for n,q in t.items():put(n,q*k*kid*fem*U(.8,1.1))
     for g,x,y,k in(('nose/nose-','hump-incr','hump-decr',.3),('nose/nose-','scale-horiz-incr','scale-horiz-decr',.4),('nose/nose-','trans-up','trans-down',.3),('mouth/mouth-','trans-up','trans-down',.3),('mouth/mouth-','scale-horiz-incr','scale-horiz-decr',.4),('mouth/mouth-','cupidsbow-incr','cupidsbow-decr',.5),('chin/chin-','height-incr','height-decr',.4),('forehead/forehead-','scale-vert-incr','scale-vert-decr',.4),('forehead/forehead-','temple-incr','temple-decr',.4),('eyebrows/eyebrows-','angle-up','angle-down',.5),('head/head-','scale-horiz-incr','scale-horiz-decr',.4)):
         q=U(-k,k)*kid;put(g+(x if q>0 else y),abs(q))
+    if sex and age<13:put('*eyes/@-eye-scale-incr',U(0,.35));put('*cheek/@-cheek-volume-incr',U(0,.35));put('head/head-fat-incr',U(0,.25))
     if sex:e['eyebrows/eyebrows-angle-up']=0.;e['eyebrows/eyebrows-angle-down']=U(.1,.5)
     for x,y,k in(('trans-in','trans-out',.35),('trans-up','trans-down',.25),('eyefold-down','eyefold-up',.5)):q=U(-k,k)*kid;put('*eyes/@-eye-'+(x if q>0 else y),abs(q))
     for n in('l','r'):put(f'eyes/{n}-eye-height1-incr',U(0,.2));put(f'cheek/{n}-cheek-volume-incr',U(0,.15)*kid)    # lekka asymetria
     if sex:put('mouth/mouth-lowerlip-volume-incr',U(.2,.6)*kid);put('mouth/mouth-upperlip-volume-incr',U(.1,.5)*kid);put('*eyes/@-eye-scale-incr',U(.15,.40));put('neck/neck-scale-horiz-decr',.9);put('neck/neck-scale-depth-decr',.6);put('neck/neck-scale-vert-incr',.5*kid);put('eyebrows/eyebrows-trans-up',U(.1,.5));put('chin/chin-prognathism-decr',.35);put('chin/chin-width-decr',.45*kid);put('chin/chin-prominent-decr',.25);put('head/head-scale-horiz-decr',.25*kid);put('nose/nose-scale-depth-decr',.25);put('nose/nose-scale-horiz-decr',.25);put('*cheek/@-cheek-bones-incr',.25*kid)
-    md=MOOD[[3,1,2,3,4,1,3,2][(seed//2+a)%8] if sex else [0,1,5,2,4,6,3,0][(seed//2+a)%8]] if age>=13 else MOOD[[3,2,4][seed%3]]
+    md=MOOD[[3,1,2,3,4,1,3,2][(seed//2+a)%8] if sex else [0,1,5,2,4,6,3,0][(seed//2+a)%8]] if age>=13 else MOOD[[3,1,4,2,3][seed%5]]
     for n,q in md.items():put(W+n,q*U(.85,1.15)*(.65 if sex else 1))
     return e
 def skin(c,age,rough=.46,sc=None):

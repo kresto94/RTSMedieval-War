@@ -46,7 +46,7 @@ def headwear(k,v,E,hm,c,c2,rng):
     elif k=='hood':
         mt=m.cloth(c,k=1.4);soft(part(v,pick('body',lambda q,b:q[1]>5.0 and not face(q)),mt,.024,'kaptur',1,.006),5,.5);rv([(1.10,-.06),(1.13,-.03),(1.04,.012),(.72,.05),(.001,.075)],mt);tube([ct+up*.05-fw*ry*.5,ct+up*.05-fw*ry*1.1,ct-up*.05-fw*ry*1.7,ct-up*.20-fw*ry*1.75],[.05,.045,.028,.012],mt,n=12)
         soft(part(v,pick('helper-tights',lambda q,b:q[1]>3.55 and not b.startswith(('lowerarm','upperarm02','wrist','finger','metacarpal'))),mt,.034,'karczek',1,.006),6)
-    elif k=='coif':ln=m.cloth('#e9e0cb');soft(part(v,pick('body',lambda q,b:q[1]>6.75 and not face(q) and (q[1]>7.6 or q[2]<.62)),ln,.012,'czepek',1,.003),3,.5);rv([(1.02,-.05),(1.03,-.02),(.9,.012),(.5,.035),(.001,.042)],ln);tube([hd[0]+R@np.array(q) for q in((-.077,-.06,.045),(-.045,-.10,-.012),(0,-.112,-.028),(.045,-.10,-.012),(.077,-.06,.045))],.005,ln,n=6)
+    elif k=='coif':ln=m.cloth('#e9e0cb');soft(part(v,pick('body',lambda q,b:q[1]>6.75 and not face(q) and (q[1]>7.6 or q[2]<.62)),ln,.012,'czepek',1,.003),3,.5);rv([(1.02,-.05),(1.03,-.02),(.9,.012),(.5,.035),(.001,.042)],ln);tube([hd[0]+R@np.array(q) for q in((-.077,-.06,.045),(-.045,-.10,-.012),(0,-.112,-.028),(.045,-.10,-.012),(.077,-.06,.045))],.003,ln,n=6)
     elif k in('cap','fur','turban','veil'):helmet(k,E,v,'slav')
 def civil(cu,fr,K):
     K=dict(K or {});i=K.get('seed',7);rng=np.random.default_rng(i*131+17);fem=K.get('sex')=='female';act=K.get('act');aim=dict(K.get('aim') or ACT[act or 'stoi']);st=.0 if K.get('aim') else (.0,.30,-.30)[fr%3]

@@ -8,6 +8,9 @@ Lista narastająca. Pozycja znika dopiero po naprawie albo po świadomej decyzji
 4. Test na telefonie: tempo odkryć, szanse w oblężeniach, wpływ pogody i trudność poziomów w odczuciu gracza.
 
 ## Załatwione w tej partii
+- Wojska: 47 oddziałów od nowa (surkoty, kropierze, pancerze lamelkowe, miecze, karwasze, mocniejsze konie w różnych maściach).
+- Dziewczynki: 16 portretów z różnymi rysami, wiekiem, fryzurą i strojem.
+- Kopalnia: skalny klif, sztolnie z torami, kołowrót nad szybem, piec i hałdy rudy.
 - Kobiety: 56 portretów od nowa, osiem kobiecych typów rysów, siedem fryzur i nakryć głowy.
 - Przechodnie: luźne stroje, nakrycia głowy, rekwizyty i zajęcia. W porcie nikt już nie stoi na wodzie.
 - Statki: kadłuby z klepek, kasztele, olinowanie i wiosła w scenach, w 15 widokach stolic i na mapie.

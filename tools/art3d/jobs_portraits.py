@@ -21,7 +21,10 @@ FS=['open','wimple','braids','crownbraid','veil','cap','loose'];CU=list(H)
 for j in J:
     if not j['sex']:continue
     q=CU.index(j['cu']);k='fa0 fa1 fa2 fo0 fa0c fk0 fk0c'.split().index(j['id'].split('_')[1]);j['seed']=100+q*13+k*5+q*k
-    if j['age']<13:continue
+    if j['age']<13:      # dziewczynki: różny wiek, fryzura i kolory stroju
+        c=k-5;j['age']=[6,8,10,7,9,8,10,9][(q+c*3)%8];j['fs']=['kid','wreath','bun','loose','crownbraid','braids','wreath','bun'][(q*3+c*2)%8] if not c else ['loose','braids','crownbraid','kid','bun'][(q*2+1)%5];j['seed']=300+q*7+c*31+q*q
+        if not c:j['col']=[['#7a4a86','#e4c477'],['#3f7a5a','#e9dfc6'],['#b5503a','#d8c08a'],['#35608f','#e6d3a0'],['#c08a2c','#7a2136'],['#2f7f86','#efe1c0'],['#8f3558','#d9b45a'],['#5b6fa8','#efe4cc']][q]
+        continue
     L=dict(isl=['open','veil','wimple','wimple','open'],byz=['cap','open','veil','wimple','crownbraid']).get(j['cu']) or [['braids','loose','open','cap'],['open','cap','crownbraid','braids'],['wimple','veil','wimple','open'],['wimple','veil','veil','wimple'],['open','braids','loose','braids']][k][q%4:q%4+1]*5
     j['fs']=L[k]
 json.dump(J,open(sys.argv[1],'w'));print(len(J))

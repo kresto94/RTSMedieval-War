@@ -1,6 +1,6 @@
 # Wojska: python soldier.py <katalog> <lista typ:styl,...|all> [co ile] [od] ; klatki 0 stoi, 1-2 krok, 3 zamach, 4 cios. Postać patrzy w prawo.
 import sys,os,time,math;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import numpy as np,bpy;from mathutils import Vector,Matrix;from human import *;import human as H;import mats as m;from stage import *
+import numpy as np,bpy;from mathutils import Vector,Matrix;from human import *;import human as H;import mats as m;from stage import *;import gear as gx,face as fc
 TEAM='#f2f2f2';TC=[TEAM];BID=np.unique(np.concatenate([F[k] for k in pick('body')]))
 def team():return m.cloth(TEAM,sheen=.2)
 def isteam(mt):return mt.get('team',0)
@@ -121,22 +121,22 @@ def horse(col,gait,rng,cloth=None,war=False):
     obs=[];mt=m.skin('#000000') if False else None;hm=coat(col);g=(lambda k:0.) if gait is None else (lambda k:math.sin((gait+k)*2*math.pi))
     def loft(p,r,sq=(1,1)):obs.append(tube(p,r,hm,'k',18,sq))
     bob=0. if gait is None else .03*math.sin(gait*4*math.pi);Z=lambda q:[(x,y,z+bob) for x,y,z in q]
-    loft(Z([(0,.80,1.22),(0,.72,1.22),(0,.52,1.20),(0,.25,1.13),(0,-.05,1.09),(0,-.35,1.12),(0,-.58,1.17),(0,-.72,1.20)]),[.12,.22,.285,.285,.30,.30,.25,.13],(.92,1.06))
-    nod=0 if gait is None else .05*g(.1);loft(Z([(0,-.50,1.24),(0,-.68,1.42),(0,-.84,1.62),(0,-.98,1.78+nod),(0,-1.05,1.84+nod)]),[.24,.19,.145,.112,.085],(.62,1.1))
-    hz=1.86+nod;loft(Z([(0,-1.00,hz),(0,-1.09,hz-.01),(0,-1.20,hz-.10),(0,-1.33,hz-.24),(0,-1.42,hz-.34),(0,-1.46,hz-.39)]),[.08,.118,.105,.072,.066,.045],(.72,1.05))
+    loft(Z([(0,.80,1.22),(0,.72,1.22),(0,.52,1.20),(0,.25,1.13),(0,-.05,1.09),(0,-.35,1.12),(0,-.58,1.17),(0,-.72,1.20)]),[.13,.245,.305,.292,.305,.315,.280,.16],(.94,1.06))
+    nod=0 if gait is None else .05*g(.1);loft(Z([(0,-.50,1.24),(0,-.68,1.42),(0,-.84,1.62),(0,-.98,1.78+nod),(0,-1.05,1.84+nod)]),[.27,.215,.165,.125,.095],(.66,1.12))
+    hz=1.86+nod;loft(Z([(0,-1.00,hz),(0,-1.09,hz-.01),(0,-1.20,hz-.10),(0,-1.33,hz-.24),(0,-1.42,hz-.34),(0,-1.46,hz-.39)]),[.085,.128,.118,.082,.074,.054],(.76,1.05))
     for s in(-1,1):
         loft(Z([(s*.055,-1.02,hz+.06),(s*.065,-1.03,hz+.13),(s*.06,-1.05,hz+.20)]),[.030,.032,.006],(1,.5))
         for fr,ph in((1,0. if s>0 else .5),(0,.55 if s>0 else .05)):
             a=g(ph);l=max(0,g(ph+.25))
             if fr:
-                if gait is None:loft([(s*.14,-.50,1.12),(s*.15,-.52,.86),(s*.14,-.50,.62),(s*.14,-.50,.50),(s*.14,-.50,.20),(s*.14,-.54,.10)],[.15,.10,.062,.045,.040,.048]);hf=(s*.14,-.56,.0)
+                if gait is None:loft([(s*.14,-.50,1.12),(s*.15,-.52,.86),(s*.14,-.50,.62),(s*.14,-.50,.50),(s*.14,-.50,.20),(s*.14,-.54,.10)],[.17,.125,.080,.058,.052,.064]);hf=(s*.14,-.56,.0)
                 else:
-                    kx=-.50-.24*a-.10*l;kz=.60+.16*l;fx=kx-.10*a+.22*l;fz=.10+.26*l;loft(Z([(s*.14,-.50,1.12),(s*.15,(-.5+kx)/2-.02,.86),(s*.14,kx,kz),(s*.14,(kx+fx)/2,(kz+fz)/2),(s*.14,fx,fz)]),[.15,.10,.062,.040,.046]);hf=(s*.14,fx-.03,fz-.10+bob)
+                    kx=-.50-.24*a-.10*l;kz=.60+.16*l;fx=kx-.10*a+.22*l;fz=.10+.26*l;loft(Z([(s*.14,-.50,1.12),(s*.15,(-.5+kx)/2-.02,.86),(s*.14,kx,kz),(s*.14,(kx+fx)/2,(kz+fz)/2),(s*.14,fx,fz)]),[.17,.125,.080,.052,.062]);hf=(s*.14,fx-.03,fz-.10+bob)
             else:
-                if gait is None:loft([(s*.13,.56,1.15),(s*.16,.52,.88),(s*.14,.62,.62),(s*.14,.68,.52),(s*.14,.64,.22),(s*.14,.60,.10)],[.21,.145,.075,.052,.043,.050]);hf=(s*.14,.57,.0)
+                if gait is None:loft([(s*.13,.56,1.15),(s*.16,.52,.88),(s*.14,.62,.62),(s*.14,.68,.52),(s*.14,.64,.22),(s*.14,.60,.10)],[.24,.175,.096,.066,.055,.066]);hf=(s*.14,.57,.0)
                 else:
-                    kx=.52-.22*a;hx=kx+.16;hz2=.58+.12*l;fx=hx-.06-.16*a+.14*l;fz=.10+.20*l;loft(Z([(s*.13,.56,1.15),(s*.16,kx,.88),(s*.14,hx,hz2),(s*.14,(hx+fx)/2,(hz2+fz)/2),(s*.14,fx,fz)]),[.21,.145,.066,.045,.050]);hf=(s*.14,fx-.02,fz-.10+bob)
-            rev([(.068,0),(.062,.05),(.050,.085),(.0001,.088)],hf,(0,0,1),m.leather('#2a1d16',.4),16)
+                    kx=.52-.22*a;hx=kx+.16;hz2=.58+.12*l;fx=hx-.06-.16*a+.14*l;fz=.10+.20*l;loft(Z([(s*.13,.56,1.15),(s*.16,kx,.88),(s*.14,hx,hz2),(s*.14,(hx+fx)/2,(hz2+fz)/2),(s*.14,fx,fz)]),[.24,.175,.088,.058,.066]);hf=(s*.14,fx-.02,fz-.10+bob)
+            rev([(.082,0),(.074,.055),(.060,.095),(.0001,.098)],hf,(0,0,1),m.leather('#2a1d16',.4),16)
     ctx={'object':obs[0],'active_object':obs[0],'selected_editable_objects':obs,'selected_objects':obs}
     with bpy.context.temp_override(**ctx):bpy.ops.object.join()
     b=obs[0];r=b.modifiers.new('r','REMESH');r.mode='VOXEL';r.voxel_size=.017;s_=b.modifiers.new('s','SMOOTH');s_.factor=.6;s_.iterations=9;r.use_smooth_shade=True
@@ -144,20 +144,29 @@ def horse(col,gait,rng,cloth=None,war=False):
     k=1500;tw=0 if gait is None else .5;strands('tail',np.repeat(np.array([[0,.90,1.28+bob]]),k,0)+rng.normal(0,.02,(k,3)),np.c_[rng.normal(0,.12,k),np.full(k,.8+tw),np.full(k,-.1)]+rng.normal(0,.08,(k,3)),rng.uniform(.65,.95,k),mc,.0032,10,.30 if gait is None else .16,.02,.25,rng)
     for s in(-1,1):bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.017,location=(s*.068,-1.145,hz-.02+bob));bpy.context.object.data.materials.append(m.flat('#0e0806',.08))
     le=m.leather('#3a2213',.45);gd=m.gold('#c9983a',.35)
-    for y,z,ry in((-1.30,hz-.21,.082),(-1.13,hz-.02,.125)):tube([(math.cos(a)*ry*.80,y+math.sin(a)*ry*.55,z+math.sin(a)*ry*.95+bob) for a in np.linspace(0,6.283,20)],.007,le,n=6)
-    for s in(-1,1):tube([(s*.062,-1.33,hz-.20+bob),(s*.085,-1.11,hz-.0+bob)],.006,le,n=6);tube([(s*.065,-1.34,hz-.24+bob),(s*.12,-1.0,1.50+bob),(s*.05,-.42,1.60+bob)],.006,le,n=6)
+    for y,z,ry in((-1.30,hz-.21,.082),(-1.13,hz-.02,.125)):tube([(math.cos(a)*ry*.80,y+math.sin(a)*ry*.55,z+math.sin(a)*ry*.95+bob) for a in np.linspace(0,6.283,20)],.011,le,n=6)
+    for s in(-1,1):tube([(s*.062,-1.33,hz-.20+bob),(s*.095,-1.11,hz-.0+bob)],.010,le,n=6);tube([(s*.065,-1.34,hz-.24+bob),(s*.12,-1.0,1.50+bob),(s*.05,-.42,1.60+bob)],.006,le,n=6)
     tube([(math.cos(a)*.245,-.62+.05*math.sin(a),1.20+math.sin(a)*.27+bob) for a in np.linspace(0,6.283,26)],.013,le,n=8,flat=(1,1))
+    # białe odmiany i napierśnik z zawieszkami
+    for a in (np.linspace(3.5,5.9,9) if not war else ()):rev([(.001,.010),(.018,.006),(.020,0)],(math.cos(a)*.262,-.62+.05*math.sin(a)-.035,1.20+math.sin(a)*.285+bob),(math.cos(a),-.8,0),gd,10)
+    dk=m.flat('#140c08',.35)
+    for sx in(-1,1):
+        for q_,r_,sq_ in(((sx*.040,-1.462,hz-.375+bob),.013,(.6,.9,1.2)),((sx*.088,-1.150,hz+.012+bob),.021,(.5,1.25,.9))):bpy.ops.mesh.primitive_uv_sphere_add(segments=14,ring_count=8,radius=r_,location=q_);bpy.context.object.scale=sq_;bpy.context.object.data.materials.append(dk)
+    for sx in(-1,1):tube([(sx*.052,-1.475,hz-.425+bob),(sx*.066,-1.41,hz-.385+bob),(sx*.070,-1.36,hz-.345+bob)],.004,dk,n=5)
+    if war:gx.barding(b,team_mat(),m.gold('#c9983a',.5),rng,bob)
     # czaprak i siodło
     vs=[];fs=[];nn=26;yy=np.linspace(-.40,.34,12)
     for j,y in enumerate(yy):
         for i in range(nn+1):a=math.radians(-24)+(math.radians(228))*i/nn;vs.append((math.cos(a)*.315,y,1.115+math.sin(a)*.345*(1.02 if a<3.2 else 1)+bob))
-    for j in range(11):
+    if war:vs=[(x,y,z) for x,y,z in vs];yy=yy[:4]
+    for j in range(11 if not war else 0):
         for i in range(nn):fs.append((j*(nn+1)+i,j*(nn+1)+i+1,(j+1)*(nn+1)+i+1,(j+1)*(nn+1)+i))
+    if war:fs=[(0,1,nn+2,nn+1)]
     o=mesh('cz',vs,fs);o.data.materials.append(team_mat());o.data.materials.append(m.gold('#c9983a',.5));o.data.polygons.foreach_set('material_index',[1 if (n%nn in(0,1,nn-1,nn-2) or n//nn in(0,10)) else 0 for n in range(len(fs))]);q=o.modifiers.new('t','SOLIDIFY');q.thickness=.014
     tube([(0,-.24,1.47+bob),(0,-.20,1.50+bob),(0,0,1.475+bob),(0,.18,1.50+bob),(0,.23,1.55+bob)],[.10,.16,.17,.18,.11],m.leather('#6b3f22',.4),n=18,flat=(1,.35));return bob
 @m.cached
 def coat(c):
-    s=m.N('coat');n=s.noise(3.2,6,.55);h=m.lin(c);r=s.ramp(n,0,[(.35,.1),(.68,.2)]);r.color_ramp.elements[0].color=(h[0]*.62,h[1]*.58,h[2]*.55,1);r.color_ramp.elements[1].color=(min(1,h[0]*1.12),min(1,h[1]*1.1),min(1,h[2]*1.08),1);s.l(r,0,s.b,'Base Color');s.set(Roughness=.62,Sheen_Weight=.5,Sheen_Roughness=.4,Specular_IOR_Level=.3);f=s.noise(120,3,.6);s.bump(f,0,.15,.004);return s.m
+    s=m.N('coat');n=s.noise(3.2,6,.55);h=m.lin(c);r=s.ramp(n,0,[(.35,.1),(.68,.2)]);r.color_ramp.elements[0].color=(h[0]*.62,h[1]*.58,h[2]*.55,1);r.color_ramp.elements[1].color=(min(1,h[0]*1.12),min(1,h[1]*1.1),min(1,h[2]*1.08),1);co=s.n('ShaderNodeTexCoord');xy=s.n('ShaderNodeSeparateXYZ');s.l(co,'Object',xy,0);ad=s.n('ShaderNodeMath',operation='MULTIPLY_ADD');ad.inputs[1].default_value=.12;s.l(n,0,ad,0);s.l(xy,2,ad,2);lr=s.ramp(ad,0,[(.30,.85),(.62,0.)]);mx=s.n('ShaderNodeMix',data_type='RGBA');mx.inputs[7].default_value=(h[0]*.10,h[1]*.09,h[2]*.09,1) if sum(h[:3])<1.2 else (h[0]*.5,h[1]*.5,h[2]*.5,1);s.l(lr,0,mx,0);s.l(r,0,mx,6);s.l(mx,2,s.b,'Base Color');s.set(Roughness=.62,Sheen_Weight=.5,Sheen_Roughness=.4,Specular_IOR_Level=.3);f=s.noise(120,3,.6);s.bump(f,0,.15,.004);return s.m
 # ---------- broń ----------
 def weapon(k,g,d,E=None):
     g=np.array(g,float);d=nrm(d);wd=m.wood('#8a6238');st=m.steel('#c4c9ce',.22);s=np.cross(d,[0,1.,0]);s=nrm(s) if np.linalg.norm(s)>.05 else np.array([1.,0,0])
@@ -192,7 +201,7 @@ def cape(v,E,c,rng,wind=0.):
         for i in range(W-1):fs.append((j*W+i,j*W+i+1,(j+1)*W+i+1,(j+1)*W+i))
     o=mesh('cape',vs,fs,mt,None,True,1);o.modifiers.new('t','SOLIDIFY').thickness=.008;tube([a+np.array([0,0,.055])+fw*.02,n+fw*.13-np.array([0,0,.02]),b+np.array([0,0,.055])+fw*.02],.012,mt,n=8);q=n+fw*.145-np.array([0,0,.02]);rev([(.001,.012),(.022,.006),(.024,0)],q,fw,m.gold(),16)
 # ---------- zestawy ----------
-KIT={'e_zak':dict(horse='#2b2725',cape='#f2efe6',tunic='#f2efe6',plume='#1d1a18'),'e_mon':dict(horse='#8a6238',armor='lamel',cape='#23407e',beard='#1d140f'),'e_pol':dict(horse='#ddd2c0',plume='#f2ead8',cape='#ece2cc'),'e_hre':dict(horse='#2b2725',cape='#d9a336',plume='#d9a336'),'e_fra':dict(horse='#e6ddcd',plume='#d9a336',cape='#2c4f9e'),'e_eng':dict(armor='mail',shield='round',cape='#6e4527',beard='#8a5a3a'),'e_sco':dict(head='bare',tunic='#b08a4c',shield='round',cape='#3f6b46',beard='#9a4420'),'e_den':dict(armor='mail',cape='#9b1f2c',beard='#c49a55'),'e_nor':dict(armor='mail',shield='round',cape='#475866',beard='#cdab68'),'e_swe':dict(head='fur',tunic='#5f9cc6',cape='#6a4327',beard='#b98a45',shield='round'),'e_hun':dict(head='fur',horse='#8a5a30',plume='#f2ead8',cape='#9b1f2c'),'e_rus':dict(head='fur',horse='#4a3a30',tunic='#2f2a28',armor='leather'),'e_byz':dict(head='plumed',armor='mail',ac='#c79a3e',cape='#6f3a92',plume='#b3202f',beard='#c49a55'),'e_ven':dict(head='cone',armor='leather',ac='#7f1c42',cape='#d9a336'),'e_cas':dict(head='cone',horse='#ddd2c0',cape='#9b1f2c'),'e_egy':dict(head='turban',skin='#5d3a22',tunic='#ece2cc'),'e_rum':dict(head='plumed',horse='#2b2725',armor='mail',plume='#2f9f9a'),'e_pap':dict(horse='#e6ddcd',cape='#9b1f2c',plume='#9b1f2c'),'e_sic':dict(horse='#74462a',cape='#5563a4'),'e_alm':dict(head='veil',skin='#8f5c38',tunic='#2f4268',shield='tall'),'e_wal':dict(head='bare',tunic='#5f7f3f',cape='#9b1f2c'),'e_ire':dict(head='bare',tunic='#c99a3a',cape='#2f7a48',beard='#8f3f1c')}
+KIT={'e_zak':dict(horse='#2b2725',cape='#f2efe6',tunic='#f2efe6',plume='#1d1a18'),'e_mon':dict(horse='#8a6238',armor='lamel',ac='#7a4a2a',head='cone',plume='#1d140f',beard='#1d140f'),'e_pol':dict(horse='#ddd2c0',plume='#f2ead8',cape='#ece2cc'),'e_hre':dict(horse='#2b2725',cape='#d9a336',plume='#d9a336'),'e_fra':dict(horse='#e6ddcd',plume='#d9a336',cape='#2c4f9e'),'e_eng':dict(armor='mail',shield='round',cape='#6e4527',beard='#8a5a3a'),'e_sco':dict(head='bare',tunic='#b08a4c',shield='round',cape='#3f6b46',beard='#9a4420'),'e_den':dict(armor='mail',cape='#9b1f2c',beard='#c49a55'),'e_nor':dict(armor='mail',shield='round',cape='#475866',beard='#cdab68'),'e_swe':dict(head='fur',tunic='#5f9cc6',cape='#6a4327',beard='#b98a45',shield='round'),'e_hun':dict(head='fur',horse='#8a5a30',plume='#f2ead8',cape='#9b1f2c'),'e_rus':dict(head='fur',horse='#4a3a30',tunic='#2f2a28',armor='lamel'),'e_byz':dict(head='plumed',armor='lamel',ac='#c79a3e',cape='#6f3a92',plume='#b3202f',beard='#c49a55'),'e_ven':dict(head='cone',armor='leather',ac='#7f1c42',cape='#d9a336'),'e_cas':dict(head='cone',horse='#ddd2c0',cape='#9b1f2c'),'e_egy':dict(head='turban',skin='#5d3a22',tunic='#ece2cc'),'e_rum':dict(head='plumed',horse='#2b2725',armor='lamel',plume='#2f9f9a'),'e_pap':dict(horse='#e6ddcd',cape='#9b1f2c',plume='#9b1f2c'),'e_sic':dict(horse='#74462a',cape='#5563a4'),'e_alm':dict(head='veil',skin='#8f5c38',tunic='#2f4268',shield='tall'),'e_wal':dict(head='bare',tunic='#5f7f3f',cape='#9b1f2c'),'e_ire':dict(head='bare',tunic='#c99a3a',cape='#2f7a48',beard='#8f3f1c')}
 CUOF=dict(pol='slav',hre='west',fra='west',eng='west',sco='celt',den='nord',nor='nord',swe='nord',hun='slav',rus='rus',byz='byz',ven='ital',cas='west',egy='isl',rum='isl',pap='ital',sic='ital',alm='isl',wal='celt',ire='celt',zak='west',mon='isl')
 BASE=dict(e_zak='knight',e_mon='harch',e_pol='knight',e_hre='knight',e_fra='knight',e_eng='spear',e_sco='spear',e_den='axe',e_nor='spear',e_swe='axe',e_hun='harch',e_rus='harch',e_byz='axe',e_ven='xbow',e_cas='light',e_egy='bow',e_rum='harch',e_pap='knight',e_sic='knight',e_alm='spear',e_wal='bow',e_ire='axe')
 def figure(t,cu,fr,KX=None):
@@ -203,11 +212,11 @@ def figure(t,cu,fr,KX=None):
     else:
         a={0:0.,1:1.,2:-1.,3:.3,4:.7}[fr];z=0;aim={}
         if cav:
-            gait=None if fr==0 else {1:.12,2:.62,3:.30,4:.85}[fr];bob=horse(K.get('horse') or {'light':'#74462a','harch':'#8a5a30','knight':'#5a3520'}[b],gait,rng);z=1.50-.90+bob
+            gait=None if fr==0 else {1:.12,2:.62,3:.30,4:.85}[fr];bob=horse(K.get('horse') or {('light','isl'):'#a9743f',('light','rus'):'#5a3520',('harch','isl'):'#cfc4b2',('harch','rus'):'#4a3a30',('knight','rus'):'#2b2725',('knight','isl'):'#ddd2c0'}.get((b,cu)) or {'light':'#74462a','harch':'#8a5a30','knight':'#5a3520'}[b],gait,rng,None,b=='knight');z=1.50-.90+bob
             for sd,q in(('L',1),('R',-1)):aim['upperleg01.'+sd]=(q*.62,-.50,-.62);aim['lowerleg01.'+sd]=(q*.02,.16,-1);aim['foot.'+sd]=(q*.15,-1,-.25)
         else:
             for sd,q in(('L',1),('R',-1)):
-                f=a*q if fr in(1,2) else (.30 if sd=='L' else -.42)*(1 if fr<4 else 1.7) if b!='x' else 0;aim['upperleg01.'+sd]=(q*.07,-.52*f-.05,-1);aim['lowerleg01.'+sd]=(q*.03,.12+(.55 if f<0 else .05)*abs(f),-1)
+                f=a*q if fr in(1,2) else (.30 if sd=='L' else -.42)*(.55 if fr==0 else 1 if fr<4 else 1.7) if b!='x' else 0;aim['upperleg01.'+sd]=(q*(.07 if fr in(1,2) else .16),-.52*f-.05,-1);aim['lowerleg01.'+sd]=(q*.03,.12+(.55 if f<0 else .05)*abs(f),-1)
                 if f>=0 or fr in(3,4):aim['foot.'+sd]=(q*.18,-1,-.42)
         lean=0 if fr<3 else (.05 if fr==3 else -.22);lean=-.12 if cav and fr in(1,2) else lean
         S3=lambda x,y,z_:(x,y,z_)
@@ -224,28 +233,41 @@ def figure(t,cu,fr,KX=None):
             else:aim.update({0:{'upperarm01.R':(-.45,-.15,-1),'lowerarm01.R':(-.10,-.85,.35)},1:{'upperarm01.R':(-.45,-.1,-1),'lowerarm01.R':(-.1,-.85,.35)},2:{'upperarm01.R':(-.45,-.25,-1),'lowerarm01.R':(-.1,-.85,.35)},3:{'upperarm01.R':(-.65,.10,.75),'lowerarm01.R':(.10,.25,1)},4:{'upperarm01.R':(-.35,-.95,.10),'lowerarm01.R':(.15,-1,-.15)}}[fr])
             if b=='levy' or b=='axe' and not sh:aim.update({'upperarm01.L':(.25,-.55,-.85),'lowerarm01.L':(-.60,-.80,.05)})
         aim.update(K.get('aim') or {})
-        old=.25 if K.get('beard') else .1;v0=shape(K.get('sex','male'),'young','max' if b in('axe','knight') else 'average','average',{'head/head-age-incr':.4},('old',K.get('old',old)));v,E=rigpose(v0,aim,(0,-.02 if cav else 0,z),lean,0.)
+        old=.25 if K.get('beard') else .1;v0=shape(K.get('sex','male'),'young','max' if b in('axe','knight') else 'average','average',{'head/head-age-incr':.3,**{k_:q_ for k_,q_ in fc.features(np.random.default_rng(sum(map(ord,t+cu))),sum(map(ord,t+cu)),0,34).items() if not k_.startswith('expression')}},('old',K.get('old',old)));v,E=rigpose(v0,aim,(0,-.02 if cav else 0,z),lean,0.)
         if not cav:dz=v[BID][:,2].min();v[:,2]-=dz;E={k:((q[0]-[0,0,dz],q[1]-[0,0,dz],q[2]) if k!='grip' else {x:y-[0,0,dz] for x,y in q.items()}) for k,q in E.items()}
-        sk=m.skin(K.get('skin') or ('#a8734c' if isl else '#d09570'));part(v,pick('body',lambda c,bb:c[1]>5.2 or bb.startswith(('wrist','finger','metacarpal','lowerarm02'))),sk,name='body',sub=1);blush0(sk)
+        sk=m.skin(K.get('skin') or ('#a8734c' if isl else '#d09570'));part(v,pick('body',lambda c,bb:c[1]>5.75 or bb.startswith(('wrist','finger','metacarpal','lowerarm02'))),sk,name='body',sub=1);blush0(sk)
         for sd in'lr':
             i=np.unique(np.concatenate([F[k] for k in range(len(F)) if G[k]==f'helper-{sd}-eye']));w=v[i];bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.0155,location=w.mean(0));bpy.context.object.data.materials.append(m.flat('#2a1a10',.1))
-        hc=K.get('beard') or ('#1d140f' if isl else {'nord':'#b98f50','celt':'#8f4a20','byz':'#2a1a12','ital':'#33211a'}.get(cu,'#5a3a22'));hm=m.hair(hc);hd=K.get('head') or {'levy':'cap','spear':'nasal','axe':'nasal','bow':'cap','xbow':'kettle','light':'cone','harch':'cone','knight':'nasal'}.get(b,'bare')
+        hc=K.get('beard') or ('#1d140f' if isl else {'nord':'#b98f50','celt':'#8f4a20','byz':'#2a1a12','ital':'#33211a'}.get(cu,'#5a3a22'));hm=m.hair(hc);hd=K.get('head') or {'levy':'coif' if cu not in('rus','slav') else 'fur','spear':'nasal','axe':'nasal','bow':'hood','xbow':'kettle','light':'cone','harch':'cone','knight':'nasal'}.get(b,'bare')
         if isl and not K.get('head'):hd={'levy':'turban','bow':'turban','light':'turban','harch':'turban','xbow':'turban'}.get(b,'cone')
         if cu in('rus','byz') and not K.get('head') and hd=='nasal':hd='cone'
         if not isl and cu=='rus' and b in('light','harch') and not K.get('head'):hd='fur'
-        if hd=='bare' or hd in('cap','fur','kettle'):P0,N0=scatter(v,HAIRS,5000,rng);strands('h',P0,N0*.5+np.array([0,.3,-.2]),rng.uniform(.10,.17,5000),hm,.0014,7,.35,.05,.4,rng)
+        if hd=='bare' or hd in('cap','fur','kettle','coif'):gx.hairdo(v,E,hm,rng,.12 if hd=='bare' else .055)
         if K.get('beard') or isl or cu in('rus','nord','byz') and b!='levy':
             if hd!='veil':P0,N0=scatter(v,BRD,3000,rng);strands('b',P0,N0*.6+np.array([0,-.1,-.8]),rng.uniform(.035,.085 if K.get('beard') else .05,3000),hm,.0012,6,.25,.05,.4,rng)
-        ar=K.get('armor') or {'axe':'mail','knight':'mail','spear':'gamb','xbow':'gamb','light':'leather','harch':'leather'}.get(b);ac=K.get('ac');tu=m.cloth(K['tunic']) if K.get('tunic') else team_mat();hipz=E['upperleg01.L'][0][2]
-        lg=m.cloth({'isl':'#cdbb98','nord':'#6a5a48','celt':'#7a6248'}.get(cu,'#6b5540'));part(v,LEG,lg,.010,'leg',1);part(v,FOOT,m.leather('#4a2f1c'),.016,'boot',1)
+        east=cu in('isl','rus','byz');ar=K.get('armor') or {'axe':'lamel' if east else 'mail','knight':'mail','spear':'lamel' if cu=='rus' else 'gamb','xbow':'gamb','light':'leather','harch':'lamel' if east else 'leather'}.get(b);trm=m.cloth('#d8b45a') if not isl else m.cloth('#e9dcb8');ac=K.get('ac');tu=m.cloth(K['tunic']) if K.get('tunic') else team_mat();hipz=E['upperleg01.L'][0][2]
+        lg=m.cloth({'isl':'#cdbb98','nord':'#6a5a48','celt':'#7a6248'}.get(cu,'#6b5540'));part(v,LEG,m.mail('#9aa0a6') if b=='knight' or b=='axe' and t in KIT else lg,.012,'leg',1);part(v,FOOT,m.leather(['#4a2f1c','#3a2618','#5e3d24'][len(t+cu)%3]),.009,'boot',1)
         if not isl and not cav:part(v,pick('helper-tights',lambda c,bb:bb.startswith('lowerleg') and c[1]>-7 and int(c[1]*5)%2==0),m.cloth('#a08a64'),.016,'wrap',1)
-        mt={'mail':m.mail(ac or '#aab0b6'),'leather':m.leather(ac or '#7a4f2e'),'gamb':quilt(ac or '#d8c8a2')}.get(ar);drop=.62 if not cav else .34
-        part(v,TOP,tu,.012,'tun',1);skirt(v,E,hipz-K.get('long',(.44 if not cav else .30)*(1.35 if isl else 1)),tu,.030,rng,.022,cav)
+        mt={'mail':m.mail(ac or '#aab0b6'),'leather':m.leather(ac or '#7a4f2e'),'gamb':quilt(ac or {'isl':'#c9a878','rus':'#b9a684'}.get(cu,'#cdb98c')),'lamel':m.steel(ac or '#9aa1a8',.34) if b!='harch' or t in KIT else m.leather(ac or '#8a4f2a',.4)}.get(ar);drop=.62 if not cav else .34
+        soft_=gx.soft;soft_(part(v,TOP,tu,.021,'tun',1),12);g_=skirt(v,E,hipz-K.get('long',(.40 if not cav else .30)*(1.4 if isl else 1)),tu,.020,rng,.015,cav)[1];gx.ends(g_,trm,.0065)
         if ar:
-            sl=pick('helper-tights',lambda c,bb:not bb.startswith(('upperleg','lowerleg','foot','toe','wrist','finger','metacarpal')) and (ar=='mail' and not bb.startswith('lowerarm02') or not bb.startswith(('lowerarm','upperarm02'))) or c[1]>.2 and bb.startswith('upperleg'));part(v,sl,mt,.024,'arm',1,.004);skirt(v,E,hipz-(.30 if ar=='mail' else .12),mt,.044,rng,.014,cav)
-        w=v[np.unique(np.concatenate([F[k] for k in pick('helper-tights',lambda c,bb:.95<c[1]<1.35 and not bb.startswith(ARMS))]))];cc=w.mean(0);an=np.linspace(0,6.283,40);rr=[max(abs((w-cc)@np.array([math.cos(x),math.sin(x),0])).max()*.93+.055,.1) for x in an];tube([cc+np.array([math.cos(x)*r,math.sin(x)*r,0]) for x,r in zip(an,rr)],.017,m.leather('#3a2213',.4),n=8);f0=cc+np.array([0,-1.,0])*(rr[30]+.012);rev([(.012,.006),(.026,.010),(.028,0)],f0,(0,-1,0),m.gold(),16)
-        if ar=='mail' and hd in('nasal','kettle','cone'):part(v,pick('body',lambda q,bb:q[1]>5.5 and not(q[2]>.42 and abs(q[0])<.62 and 6.05<q[1]<7.75)),mt,.013,'coif',1,.004)
-        if hd!='bare':helmet(hd,E,v,cu,K.get('plume'))
+            sl=pick('helper-tights',lambda c,bb:not bb.startswith(('upperleg','lowerleg','foot','toe','wrist','finger','metacarpal')) and (ar=='mail' and not bb.startswith('lowerarm02') or not bb.startswith(('lowerarm','upperarm02'))) or c[1]>.2 and bb.startswith('upperleg'))
+            if ar=='lamel':
+                sm_=quilt('#8a5a3a') if b!='harch' else m.leather('#5a3a22');soft_(part(v,sl,sm_,.024,'podbicie',1,.004),6);nz_=E['neck01'][0][2];gx.lamellar(v,E,mt,m.leather('#5a2f1c'),nz_-.115,hipz-(.10 if not cav else .05),.050,cav)
+                for q in(1,-1):
+                    sh_=E['upperarm01.'+('L' if q>0 else 'R')];ax=nrm(sh_[1]-sh_[0]);[rev([(.074-.004*k_,.0),(.086-.004*k_,.052),(.080-.004*k_,.052),(.070-.004*k_,.0)],sh_[0]+ax*(.005+.042*k_),ax,mt,20) for k_ in range(4)]
+            else:soft_(part(v,sl,mt,.026,'arm',1,.004),4 if ar=='mail' else 8);skirt(v,E,hipz-(.27 if ar=='mail' else .16),mt,.034,rng,.010,cav)
+        if b=='knight' or ar=='mail' and t in KIT and not cav:      # surkot w barwie państwa na kolczudze
+            sc_=team_mat() if not K.get('tunic') else tu;soft_(part(v,pick('helper-tights',lambda c,bb:not bb.startswith(('upperarm','lowerarm','upperleg','lowerleg','foot','toe','wrist','finger','metacarpal','shoulder01')) or c[1]>.2 and bb.startswith('upperleg')),sc_,.040,'surkot',1,.004),12);g_=skirt(v,E,hipz-(.36 if not cav else .26),sc_,.064,rng,.018,cav)[1];gx.ends(g_,trm,.007)
+        if b in('bow','xbow','axe','spear','harch','light','knight'):   # karwasze
+            part(v,pick('helper-tights',lambda c,bb:bb.startswith('lowerarm') and abs(c[0])>3.6),m.leather('#5a3520',.5) if b not in('axe','knight') else m.steel('#9aa1a8',.35),.022,'karwasz',1,.003)
+        if b in('spear','axe','xbow','light','knight','harch'):gx.sword(E,isl or b=='harch')
+        if b in('bow','xbow'):tube(gx.around(v,E['spine02'][0]+np.array([0,.0,.02]),(.62,0,.78),.034),.012,m.leather('#3f2415',.45),n=6,flat=(1.5,.6))
+        w=v[np.unique(np.concatenate([F[k] for k in pick('helper-tights',lambda c,bb:.95<c[1]<1.35 and not bb.startswith(ARMS))]))];cc=w.mean(0);bl_=gx.around(v,cc,(0,0,1),.036+(.022 if ar else 0)+(.016 if b=='knight' else 0));tube(bl_,.014,m.leather('#3a2213',.4),n=8,flat=(.6,1.4));f0=min(bl_,key=lambda q:q[1])+np.array([0,-.010,0]);rev([(.012,.006),(.026,.010),(.028,0)],f0,(0,-1,0),m.gold(),16)
+        if ar in('mail','lamel') and hd in('nasal','kettle','cone','plumed') and not(ar=='lamel' and east and hd=='cone'):part(v,pick('body',lambda q,bb:q[1]>5.5 and not(q[2]>.42 and abs(q[0])<.62 and 6.05<q[1]<7.75)),mt,.013,'coif',1,.004)
+        if hd in('coif','hood'):
+            from folk import headwear;headwear(hd,v,E,hm,'#5f4a30',None,rng)
+        elif hd!='bare':helmet(hd,E,v,cu,K.get('plume'))
         if K.get('cape'):cape(v,E,K['cape'],rng,.55 if fr in(1,2,4) and cav else .15 if fr else 0)
         gR,gL=E['grip']['R'],E['grip']['L']
         if K.get('prop'):K['prop'](gR,gL,E)
@@ -262,7 +284,7 @@ def figure(t,cu,fr,KX=None):
             a_=nrm((gL-gR)+np.array([0,-.12,.02]));o=gR-a_*.05;tube([o-a_*.22,o+a_*.62],[.026,.018],m.wood('#6e4526'),n=10,flat=(1,1.3));sd=nrm(np.cross(a_,[0,0,1.]));t_=np.linspace(-1,1,13);P=[o+a_*(.58-.17*abs(x)**1.7)+sd*x*.40 for x in t_];tube(P,[.009+.010*(1-abs(x)) for x in t_],m.steel('#6d7278',.4),n=8);nk=o+a_*(.18 if fr==3 else .40);tube([P[0],nk,P[-1]],.003,m.flat('#e6dcc4'),n=5);tube([o+a_*.18+np.array([0,0,.028]),o+a_*.60+np.array([0,0,.028])],.007,m.wood('#b08a55'),n=6);quiver(E['upperleg01.L'][0]+np.array([.20,.05,-.05]),(.1,.2,1),'#4a2f1c')
 def soldier(t,cu,fr,out,px=192):
     s=reset(px,px,40,True,.45);world((.55,.62,.72),.75);figure(t,cu,fr)
-    el,az=math.radians(13),math.radians(27);T=np.array([0,0,(74-48)/26.3*0+.99]);d=np.array([math.cos(az)*math.cos(el),-math.sin(az)*math.cos(el),math.sin(el)]);camera(T+d*20,T,50,3.65);light('SUN',(3,-6,8),(0,0,0),3.6,c=(1,.92,.80),angle=.12);light('SUN',(2,7,4),(0,0,0),1.5,c=(1,.86,.66),angle=.1);light('SUN',(9,-2,1),(0,0,0),.7,c=(.75,.85,1),angle=.6)
+    el,az=math.radians(13),math.radians(36);T=np.array([0,0,(74-48)/26.3*0+.99]);d=np.array([math.cos(az)*math.cos(el),-math.sin(az)*math.cos(el),math.sin(el)]);camera(T+d*20,T,50,3.65);light('SUN',(3,-6,8),(0,0,0),3.6,c=(1,.92,.80),angle=.12);light('SUN',(2,7,4),(0,0,0),1.5,c=(1,.86,.66),angle=.1);light('SUN',(9,-2,1),(0,0,0),.7,c=(.75,.85,1),angle=.6)
     s.view_settings.look='AgX - Medium High Contrast';render(out)
     # przejście maski: barwa państwa na biało, reszta na czarno
     s.view_settings.view_transform='Raw';s.view_settings.look='None';s.view_settings.exposure=0;s.cycles.samples=12;s.cycles.use_denoising=False;s.cycles.use_adaptive_sampling=False

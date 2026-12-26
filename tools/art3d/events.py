@@ -188,14 +188,50 @@ def port(o):
     for i,(x,y,a) in enumerate(((-1.6,9.6,40),(-.6,11.6,-70),(-3.2,14,100),(-1.,15.6,60),(-1.8,19,10),(-4,21,60),(-.4,25,-30))):folk(s,x,y,a,i)
     [barrel(B,x,y,.6) for x,y in((-3.2,7.6),(-3.9,8.2),(-3.4,8.8),(1.2,18.4))];[crate(B,x,y,z,.85,a) for x,y,z,a in((-5.6,8.6,.6,.2),(-6.5,9.1,.6,.5),(-6.,8.8,1.28,.3),(-1.2,13,.6,.1))];[sack(B,x,y,.6) for x,y in((-1.4,7.2),(-.8,7.5),(2.2,20))];s.mount(320,90,4,None,'#8a8c84',900,400);fin(s,o,(-.4,-2.6,3.4),(3,20,2.8),30)
 def kopalnia(o):
-    s=start(44,lambda x,y:.6*noise2(x*.1,y*.1,3)+17*ss(17,42,y+.02*x*x)*(.8+.4*noise2(x*.12,y*.12,5)),ground('#8a7c5c','#6d6248','#9c8c6a',rock='#7d766c',slope=.74),(-.6,-.5,.45),D=260.);z=0;B=s.B;wd=m.wood('#6e4e30',.6)
-    for x,y in((-5,20),(6,21)):
-        z=s.z(x,y-3);prism(B,DARK(),[(x-1.5,y-1.6),(x+1.5,y-1.6),(x+1.5,y+2),(x-1.5,y+2)],z-.4,z+2.7);[box(B,wd,x+q*1.6,y-1.9,.34,.4,z-.5,z+3) for q in(-1,1)];box(B,wd,x,y-1.9,4.1,.45,z+2.8,z+3.2);prism(B,wd,[(x-1.9,y-1.8),(x+1.9,y-1.8),(x+1.9,y+1.4),(x-1.9,y+1.4)],z+3.1,z+3.35)
+    """Zbocze z dwiema sztolniami, kołowrót nad szybem, piec dymarski, rusztowanie i hałdy rudy."""
+    top=lambda x:7.4+1.9*noise2(x*.09,x*0+3.,3)+1.3*noise2(x*.33,x*0+9.,6)
+    g=lambda x,y:.30*noise2(x*.12,y*.12,3)+(top(x)-.5)*ss(23.5,26.5,y)+3.5*ss(30,60,y)
+    s=start(44,g,ground('#8a7650','#66583a','#9c8a62',rock='#77695a',slope=.55),(-.55,-.62,.42),D=300.);B=s.B;wd=m.wood('#6e4e30',.6);w2=m.wood('#8a6238',.6);dk=m.wood('#4a3220',.6);ir=m.steel('#5b6066',.5);rk=[rockm(c) for c in('#6d6358','#5a5148','#7d6f5c')];ore=rockm('#7a3f26');r=s.rng
+    from houses import beam,rod
+    xs=np.linspace(-46,46,420);zs=np.linspace(0,1,84);X,Z=np.meshgrid(xs,zs,indexing='ij');H=top(X)*Z;st=H/.95+.55*noise2(X*.16,H*.10,8);fr=st-np.floor(st);led=.62*(np.floor(st)+ss(.72,1.,fr))      # warstwy skalne z półkami
+    rg=1-abs(noise2(X*.42,H*.24,12));Y=20.6+led*.42+.10*H-1.35*rg**2-.55*noise2(X*1.3,H*1.1,14)-1.9*noise2(X*.11,H*.03,21);nz=len(zs);vv=[(a,b,c-.4) for a,b,c in zip(X.ravel(),Y.ravel(),H.ravel())]
+    cl=rockm('#85776a');ob=mesh_(vv,[(a*nz+b,(a+1)*nz+b,(a+1)*nz+b+1,a*nz+b+1) for a in range(len(xs)-1) for b in range(nz-1)],cl)
+    def stone_(x,y,k,mt,z=None):z=s.z(x,y) if z is None else z;a=r.random()*3;lathe(B,mt,x,y,[(k*.8,z-.25*k),(k,z+k*.25),(k*.72,z+k*.68),(k*.25,z+k*.86),(.01,z+k*.88)],6+int(r.integers(3)),a)
+    for x,y,W,Hh in((-4.6,19.2,2.5,2.9),(5.4,20.2,2.2,2.6)):          # sztolnie
+        z=s.z(x,y-2.6);prism(B,DARK(),[(x-W*.48,y-1.2),(x+W*.48,y-1.2),(x+W*.48,y+3),(x-W*.48,y+3)],z-.3,z+Hh-.1)
+        for d in range(3):
+            yy=y-1.9+d*.62;[beam(B,[wd,w2,dk][d],(x+q*W*.60,yy,z-.4),(x+q*W*.50,yy,z+Hh),.32,.32) for q in(-1,1)];beam(B,[wd,w2,dk][d],(x-W*.72,yy,z+Hh+.12),(x+W*.72,yy,z+Hh+.12),.34,.32)
+        for k in range(9):beam(B,[wd,w2][k%2],(x-W*.72+k*W*.18,y-2.2,z+Hh+.36),(x-W*.72+k*W*.18,y+1.8,z+Hh+.50),W*.17,.09)
+        for q in(-1,1):
+            for k in range(6):beam(B,[w2,dk][k%2],(x+q*W*.66,y-1.7,z+.2+k*.46),(x+q*W*.70,y+1.6,z+.2+k*.46),.10,.40)
+        for k in range(16):q=[-1,1][k%2];stone_(x+q*(W*.95+r.uniform(0,1.1)),y-1.4+r.uniform(-.5,1.),r.uniform(.25,.62),rk[k%3])
+        rod(B,ir,(x-W*.42,y-2.2,z+Hh-.1),(x-W*.42,y-2.2,z+Hh-.55),.02);box(B,m.flat('#ffd070',.5),x-W*.42,y-2.2,.16,.16,z+Hh-.85,z+Hh-.55);light('POINT',(x-W*.2,y-2.6,z+Hh-.8),(x,y,z),260,.15,(1,.62,.28));light('POINT',(x,y+.6,z+1.4),(x,y,z),120,.2,(1,.5,.2))
+        for q in(-.42,.42):beam(B,dk,(x+q,y+.6,z+.05),(x*.72+q,y-8.2,s.z(x*.72,y-8.2)+.06),.09,.09)
+        for k in range(12):t=k/11;X=x+(x*.72-x)*t;Y=y+.2-8.2*t;beam(B,w2,(X-.72,Y,s.z(X,Y)+.02),(X+.72,Y,s.z(X,Y)+.02),.16,.07)
+    x,y=.7,15.4;z=s.z(x,y)                                                 # kołowrót nad szybem
+    prism(B,DARK(),[(x-.75,y-.75),(x+.75,y-.75),(x+.75,y+.75),(x-.75,y+.75)],z-.1,z+.34)
+    for k in range(3):h=z+.1+k*.17;[beam(B,[wd,w2,dk][k],(x-1.05,y+q*.85,h),(x+1.05,y+q*.85,h),.18,.18) for q in(-1,1)];[beam(B,[w2,dk,wd][k],(x+q*.85,y-1.05,h),(x+q*.85,y+1.05,h),.18,.18) for q in(-1,1)]
+    for q in(-1,1):beam(B,wd,(x+q*1.0,y-.75,z),(x+q*1.0,y,z+1.65),.14,.14);beam(B,wd,(x+q*1.0,y+.75,z),(x+q*1.0,y,z+1.65),.14,.14)
+    rod(B,w2,(x-1.35,y,z+1.62),(x+1.35,y,z+1.62),.15,12);[rod(B,m.leather('#a8906a',.8),(x-.32+k*.075,y,z+1.62),(x-.26+k*.075,y,z+1.62),.18,12) for k in range(8)];rod(B,m.leather('#a8906a',.8),(x+.02,y-.17,z+1.6),(x+.02,y-.17,z+.75),.022);lathe(B,wd,x+.02,y-.17,[(.18,z+.38),(.24,z+.76),(.20,z+.76)],14)
+    for q in(-1,1):X=x+q*1.38;beam(B,ir,(X,y,z+1.62),(X,y-.42,z+1.86),.05,.05);rod(B,w2,(X,y-.42,z+1.86),(X+q*.34,y-.42,z+1.86),.035)
+    for q in(-1,1):beam(B,dk,(x+q*1.45,y+1.0,z),(x+q*1.45,y+1.0,z+2.9),.13,.13);beam(B,dk,(x+q*1.45,y-1.0,z),(x+q*1.45,y-1.0,z+2.9),.13,.13)
+    th=thatch();B.add(th,[(x-1.9,y-1.6,z+2.7),(x+1.9,y-1.6,z+2.7),(x+1.9,y,z+3.9),(x-1.9,y,z+3.9),(x+1.9,y+1.6,z+2.7),(x-1.9,y+1.6,z+2.7)],[(0,1,2,3),(3,2,4,5)]);[beam(B,wd,(x-1.9,y-1.58+k*.52,z+2.68+k*.40),(x+1.9,y-1.58+k*.52,z+2.68+k*.40),.06,.06) for k in range(4)]
+    x,y=8.7,15.6;z=s.z(x,y);cl=m.leather('#7a5a44',.95);lathe(B,cl,x,y,[(1.15,z-.2),(1.1,z+.6),(.88,z+1.6),(.60,z+2.3),(.54,z+2.5),(.42,z+2.5),(.40,z+2.)],22);[lathe(B,dk,x,y,[(1.14-.25*k,z+.5+k*.8),(1.18-.25*k,z+.56+k*.8),(1.12-.25*k,z+.62+k*.8)],22) for k in range(3)];box(B,m.flat('#ffb040',.5),x-1.0,y-.75,.50,.30,z+.05,z+.62,.65);light('POINT',(x-1.5,y-1.5,z+.6),(x,y,z),130,.2,(1,.45,.14));fire(s,x,y,z+2.35,.9,60,10);smoke(s,x,y,z+3.,8,.6)   # piec
+    for cx,cy,n,k,mt in((-8.2,13.8,46,1.5,ore),(6.6,11.0,30,1.0,ore),(-1.9,17.4,26,.9,rk[1]),(11.6,16.4,34,1.3,rk[0])):          # hałdy
+        for _ in range(n):a=r.uniform(0,6.28);d=k*r.random()**.6;stone_(cx+math.cos(a)*d,cy+math.sin(a)*d*.8,r.uniform(.13,.30),mt if r.random()<.8 else rk[2],s.z(cx,cy)+(k-d)*.62-.05)
+    for q in(0,.55):beam(B,w2,(-8.9+q,17.6,s.z(-8.9,17.6)),(-8.7+q,20.4,s.z(-8.7,20.4)+3.6),.08,.08)
+    for k in range(9):t=(k+.6)/9.5;a=np.array([-8.9,17.6,s.z(-8.9,17.6)]);b=np.array([-8.7,20.4,s.z(-8.7,20.4)+3.6]);c=a+(b-a)*t;rod(B,wd,c,c+np.array([.55,0,0]),.035)
+    for k in range(5):beam(B,[wd,w2][k%2],(-6.6+.0*k,8.2+k*.24,s.z(-6.6,8.6)+.12+.0*k),(-3.9,8.5+k*.24,s.z(-4,8.6)+.12),.20,.18)
     pick_=lambda gR,gL,E:(tube([gR-np.array([0,.0,.5]),gR+np.array([.0,-.1,.55])],.018,m.wood('#8a6238'),n=7),tube([gR+np.array([0,.28,.42]),gR+np.array([0,-.1,.58]),gR+np.array([0,-.48,.42])],[.012,.026,.008],m.steel('#5b6066',.5),n=7))
-    up={'upperarm01.R':(-.4,-.5,.8),'lowerarm01.R':(.1,-.2,1),'upperarm01.L':(.3,-.7,.2),'lowerarm01.L':(-.3,-.6,.7)}
-    for i,(x,y,a) in enumerate(((-2.4,12.6,-160),(8.6,14.6,150),(1.2,14.6,-175))):folk(s,x,y,a,[0,2,3][i],prop=pick_,aim=up)
-    for i,(x,y,a) in enumerate(((-4.8,14.8,15),(3.4,10.4,-30),(5.6,16,-10))):folk(s,x,y,a,2+i*2)
-    cart(s,.4,11,.6,'ore');[lathe(B,rockm('#5f5a54'),x,y,[(k,s.z(x,y)-.3),(k*.9,s.z(x,y)+k*.5),(k*.4,s.z(x,y)+k*.9),(.01,s.z(x,y)+k)],8,s.rng.random()*3) for x,y,k in zip(s.rng.uniform(-12,12,60),s.rng.uniform(6,19,60),s.rng.uniform(.12,.7,60)) if abs(x-.4)>1.8];s.wood(['pine','oak'],40,(-60,60),(44,120),(8,13));house(B,14,17,5,6,2.8,s.z(14,14),logs(),thatch(),-.6,4);fin(s,o,(0,-2.8,3.),(.4,17,3.1),32)
+    up={'upperarm01.R':(-.4,-.5,.8),'lowerarm01.R':(.1,-.2,1),'upperarm01.L':(.3,-.7,.2),'lowerarm01.L':(-.3,-.6,.7)};turn_={'upperarm01.R':(-.2,-1,-.35),'lowerarm01.R':(.1,-1,.1),'upperarm01.L':(.2,-1,-.35),'lowerarm01.L':(-.1,-1,.1)}
+    folk(s,-7.3,12.6,140,0,prop=pick_,aim=up,sex='male');folk(s,7.6,16.6,170,4,prop=pick_,aim=up,sex='male');folk(s,-6.6,17.2,-150,14,prop=pick_,aim=up,sex='male')
+    folk(s,2.75,15.0,-90,2,aim=turn_,sex='male');folk(s,-1.35,15.,90,8,aim=turn_,sex='male');folk(s,-2.4,11.2,25,12,sex='male',act='worek');folk(s,3.6,9.6,-35,3,act='kosz');folk(s,7.3,12.4,-150,6,sex='male',act='chrust');folk(s,-4.6,14.6,10,10,sex='male',act='wiadro')
+    cart(s,.6,10.8,.5,'ore');[barrel(B,x,y,s.z(x,y),.6) for x,y in((-5.6,10.6),(-6.2,11.1))]
+    for _ in range(70):
+        x,y=r.uniform(-14,14),r.uniform(5,18.6);k=r.uniform(.05,.20)
+        if abs(x-.6)>1.6 or y>13:stone_(x,y,k,rk[int(r.integers(3))])
+    for _ in range(60):x,y=r.uniform(-24,24),r.uniform(17.6,19.4);(abs(x+4.6)>2.6 and abs(x-5.4)>2.4) and stone_(x,y,r.uniform(.2,.75),rk[int(r.integers(3))])
+    s.wood(['pine','pine','oak'],90,(-60,60),(30,90),(7,13));s.wood(['pine'],22,(-30,30),(26.5,30),(4,8));house(B,-15,18,5,6,2.8,s.z(-13,14),logs(),thatch(),.6,4);s.grass(9000,.3,'#8f8a4a',x=(-20,20),y=(2,12));fin(s,o,(-.6,-3.6,4.3),(.8,17,3.0),33)
 def _town(s,y,st,T,tw=13):
     P=[(-60,y+10),(-42,y+3),(-24,y),(-8,y-1.5)];Q=[(8,y-1.5),(24,y),(42,y+3),(60,y+10)];curtain(s,st,P,7,3,tw,T,14,2.);curtain(s,st,Q,7,3,tw,T,14,2.);return P,Q
 def glod(o):
