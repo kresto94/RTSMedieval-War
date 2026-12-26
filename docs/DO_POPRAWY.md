@@ -10,13 +10,13 @@ Lista narastająca. Pozycja znika dopiero po naprawie.
 7. Część cech państw jest tylko opisem. Cele dziejowe dają roszczenia do ziem, ale za ich spełnienie nie ma nagrody (etap 5).
 8. Umiejętności i cechy władców z 1080 r. to ocena autorska. Brzemię rzadko dokucza komputerowi (mediana bliska zera).
 9. Brak dźwięku. Przenieść z archiwum w etapie 5.
-10. Start nierówny: w 200 kampaniach pierwsze miejsce zajmują głównie Cesarstwo (47%), Francja (40%) i Bizancjum (6%). Polska ani razu. Wojny domowe tego nie wyrównały.
+10. Start nierówny: w 200 kampaniach pierwsze miejsce zajmują głównie Francja (45%), Cesarstwo (40%) i Bizancjum (11%). Polska ani razu. Cesarstwo raz na sto kampanii przekracza 25% mapy.
 11. Różnica sił 1,5 do 1 niemal przesądza bitwę. Sprawdzić, czy to nie za ostro.
 12. Bez realizacji z planu: uniwersytet, blokady portów, podkop i przekupstwo przy oblężeniu, unikanie bitwy, faza manewru i pogoda.
 13. Francja miała zaczynać z luźnymi wasalami (Flandria, Anjou, Akwitania, Tuluza). Dziś to prowincje niezależne.
 14. Poziomy trudności zmieniają głównie śmiałość rywali wobec gracza (Legenda także dochód), a nie jakość ich planowania.
-15. Komputer prowadzi ok. 104 wojny na 100 lat. Sprawdzić w grze, czy świat nie jest zbyt niespokojny.
-16. Bierna Polska upada po ok. 55 latach na Łatwym i 33 na Zwykłym (mediana z 40 kampanii). Sprawdzić z żywym graczem, czy to dobre tempo.
+15. Komputer prowadzi ok. 112 wojen na 100 lat. Sprawdzić w grze, czy świat nie jest zbyt niespokojny.
+16. Bierna Polska upada po ok. 60 latach na Łatwym i 25 na Zwykłym (mediana z 40 kampanii). Sprawdzić z żywym graczem, czy to dobre tempo.
 17. Dwie równe armie z samych włóczników zawsze się blokują i wygrywa obrońca. Sprawdzić, czy to nie za sztywne.
 18. Unikalne formacje mają nierówną przewagę nad zwykłym odpowiednikiem. Do wyrównania w etapie 6.
 19. Widoki budowli są umowne i pokazują typ architektury z epoki. Wygląd grodów, świątyń i strojów trzeba sprawdzić w literaturze.
@@ -25,3 +25,8 @@ Lista narastająca. Pozycja znika dopiero po naprawie.
 22. Możni są dla gracza za łagodni: kto zgadza się na wszystko, prawie nie widzi spisków, a kto wszystkiego odmawia, ma ok. 1 wojnę domową na 100 lat. Zaostrzyć w etapie 6.
 23. Buntownicy w wojnie domowej nie mają armii polowych. Trzymają miasta i mogą przeciągać sąsiednie ziemie.
 24. Prawa dziedziczenia państw są uproszczone, a tarcze rodów umowne (herbów rodowych w 1080 r. jeszcze nie było). Do sprawdzenia w literaturze.
+25. Święte wojny wygrywają w ok. 62% przypadków, a Jerozolima często zmienia pana. Sprawdzić, czy to nie za łatwo.
+26. Papiestwo przeżywa 100 lat tylko w 51% kampanii. Po upadku nie ma klątw ani koronacji w Rzymie, ale krucjaty nadal wybuchają.
+27. Spór Fatymidów z sunnitami nie jest zrobiony: Egipt i Seldżucy idą na dżihad razem bez przeszkód.
+28. Łaska papieża rośnie za łatwo: same dary co rok wystarczą do setki.
+29. Wyprawy nie widać w drodze na mapie, jest tylko znak nad celem.

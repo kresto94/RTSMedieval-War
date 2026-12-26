@@ -6,9 +6,10 @@ import { eliteOf, UPS, UP_COST, UP_YEARS } from './elite.ts';
 import { FACTIONS } from './factions.ts';
 import * as C from './people.ts';
 import * as N from './nobles.ts';
+import * as F from './faith.ts';
 import { hash, rng } from './rng.ts';
 import { P } from './world.ts';
-export const VERSION = 5, START = 1080, SEA_RANGE = 900;
+export const VERSION = 6, START = 1080, SEA_RANGE = 900;
 export type BId = 'folw' | 'targ' | 'port' | 'kop' | 'kosz' | 'luk' | 'staj' | 'mach' | 'swia' | 'kanc' | 'mury';
 export const BUILD: Record<BId, { name: string; cost: number; hint: string }> = {
   folw: { name: 'Folwark', cost: 90, hint: 'Podatek z prowincji +12% za poziom.' }, targ: { name: 'Targ', cost: 110, hint: 'Handel +40% za poziom.' },
@@ -24,7 +25,7 @@ export interface Report { year: number; at: number; kind: 'pole' | 'szturm' | 'm
 export interface State {
   v: number; seed: number; tick: number; year: number; end: number; player: string; owner: string[]; pop: number[]; gold: Record<string, number>; harvest: number[]; log: string[];
   tax: Record<string, number>; unrest: number[]; fort: number[]; gar: number[]; bld: Partial<Record<BId, number>>[]; bq: ({ b: BId; left: number } | null)[]; rq: { p: number; t: UT; f: string }[];
-  armies: Army[]; ships: Record<string, number>; wars: Record<string, number>; truce: Record<string, number>; nextId: number; rep: Report[]; over: '' | 'lost' | 'hegemon'; dip: X.Dip; court: C.Court; nob: N.Nob; up: Record<string, number[]>; work: Record<string, { i: number; left: number }>;
+  armies: Army[]; ships: Record<string, number>; wars: Record<string, number>; truce: Record<string, number>; nextId: number; rep: Report[]; over: '' | 'lost' | 'hegemon'; dip: X.Dip; court: C.Court; nob: N.Nob; rel: F.Rel; up: Record<string, number[]>; work: Record<string, { i: number; left: number }>;
 }
 export const GOODS: Record<string, number> = { zboże: 6, sól: 9, futra: 9, bursztyn: 12, wełna: 8, wino: 9, żelazo: 11, srebro: 16, jedwab: 18, korzenie: 22 };
 const byId = new Map(FACTIONS.map(f => [f.id, f])); export const fac = (id: string) => byId.get(id);
@@ -41,10 +42,10 @@ const HARCH = new Set(['hun', 'rus', 'rum', 'egy']);
 export const NAMES: Record<string, string[]> = { slav: ['Sieciech', 'Skarbimir', 'Wszebor', 'Mścisław', 'Świętopełk', 'Jarosław', 'Bogumił', 'Dobromir'], lat: ['Ryszard', 'Gotfryd', 'Rajmund', 'Hugon', 'Robert', 'Konrad', 'Teobald', 'Baldwin'], nord: ['Haakon', 'Erik', 'Sigurd', 'Torkel', 'Magnus', 'Knut', 'Ragnar', 'Ulf'], ort: ['Bazyli', 'Konstantyn', 'Nikefor', 'Andronik', 'Leon', 'Michał', 'Teodor', 'Jerzy'], isl: ['Hasan', 'Jusuf', 'Ibrahim', 'Mahmud', 'Umar', 'Ridwan', 'Tarik', 'Salim'] };
 export const culture = (f: string) => ['pol', 'rus', 'hun'].includes(f) ? 'slav' : ['nor', 'swe', 'den'].includes(f) ? 'nord' : f === 'byz' ? 'ort' : ['egy', 'rum', 'alm'].includes(f) ? 'isl' : 'lat';
 export const PATTERN: Record<string, UT[]> = { slav: ['spear', 'bow', 'light', 'spear', 'axe', 'knight', 'levy', 'bow', 'light'], lat: ['spear', 'bow', 'knight', 'spear', 'axe', 'levy', 'light', 'xbow', 'spear'], nord: ['axe', 'spear', 'bow', 'axe', 'spear', 'levy', 'light', 'axe'], ort: ['spear', 'bow', 'light', 'axe', 'spear', 'knight', 'xbow', 'harch'], isl: ['spear', 'harch', 'bow', 'light', 'spear', 'harch', 'axe', 'levy'] };
-function makeArmy(s: State, f: string, at: number, units: Unit[]): Army { const r = roll(s), n = NAMES[culture(f)]; const a: Army = { id: s.nextId++, f, at, units: deploy(units), name: (n.filter(q => !s.armies.some(z => z.f === f && z.name === q)).concat(n))[Math.floor(r() * Math.max(1, n.filter(q => !s.armies.some(z => z.f === f && z.name === q)).length))], skill: Math.floor(r() * 4), mp: 0, tac: 'mur', siege: null }; a.mp = maxMp(a); a.tac = pickTac(a.units, r()); s.armies.push(a); return a; }
+export function makeArmy(s: State, f: string, at: number, units: Unit[]): Army { const r = roll(s), n = NAMES[culture(f)]; const a: Army = { id: s.nextId++, f, at, units: deploy(units), name: (n.filter(q => !s.armies.some(z => z.f === f && z.name === q)).concat(n))[Math.floor(r() * Math.max(1, n.filter(q => !s.armies.some(z => z.f === f && z.name === q)).length))], skill: Math.floor(r() * 4), mp: 0, tac: 'mur', siege: null }; a.mp = maxMp(a); a.tac = pickTac(a.units, r()); s.armies.push(a); return a; }
 export const garMax = (s: State, i: number) => s.owner[i] ? Math.round((300 + s.fort[i] * 250 + s.pop[i]) * (isCapital(s, i) ? 1.7 : 1)) : Math.round((s.nob.reb[i] ? 400 : 700) + s.fort[i] * 400 + s.pop[i] * 3);
 export function newGame(player: string, years: number, seed: number, hard = 1): State {
-  const z = <T>(v: () => T) => P.map(v), s: State = { v: VERSION, seed, tick: 0, year: START, end: START + years, player, owner: P.map(p => p.owner), pop: P.map(p => p.pop), gold: Object.fromEntries(FACTIONS.map(f => [f.id, f.gold])), harvest: z(() => 1), log: [], tax: Object.fromEntries(FACTIONS.map(f => [f.id, 1])), unrest: z(() => 4), fort: P.map(p => p.fort), gar: z(() => 0), bld: P.map((p, i) => startBuildings(p, i)), bq: z(() => null), rq: [], armies: [], ships: {}, wars: {}, truce: {}, nextId: 1, rep: [], over: '', dip: X.newDip(hard), court: C.NO_COURT(), nob: N.NO_NOB(), up: Object.fromEntries(FACTIONS.map(f => [f.id, []])), work: {} }; C.initCourt(s); N.initNobles(s);
+  const z = <T>(v: () => T) => P.map(v), s: State = { v: VERSION, seed, tick: 0, year: START, end: START + years, player, owner: P.map(p => p.owner), pop: P.map(p => p.pop), gold: Object.fromEntries(FACTIONS.map(f => [f.id, f.gold])), harvest: z(() => 1), log: [], tax: Object.fromEntries(FACTIONS.map(f => [f.id, 1])), unrest: z(() => 4), fort: P.map(p => p.fort), gar: z(() => 0), bld: P.map((p, i) => startBuildings(p, i)), bq: z(() => null), rq: [], armies: [], ships: {}, wars: {}, truce: {}, nextId: 1, rep: [], over: '', dip: X.newDip(hard), court: C.NO_COURT(), nob: N.NO_NOB(), rel: F.NO_REL(), up: Object.fromEntries(FACTIONS.map(f => [f.id, []])), work: {} }; C.initCourt(s); N.initNobles(s);
   P.forEach((_, i) => { s.gar[i] = garMax(s, i); s.unrest[i] = unrestGoal(s, i); });
   for (const f of FACTIONS) {
     s.ships[f.id] = 0; const l = lands(s, f.id), cap = P.findIndex(p => p.name === f.capital), room = Math.max(f.id === 'rum' ? 34 : f.id === 'ven' ? 19 : f.id === 'ire' ? 8 : f.id === 'wal' ? 7 : 10, budget(s, f.id).net * .5), pat = PATTERN[culture(f.id)], units: Unit[] = [];
@@ -70,7 +71,7 @@ export const unitUp = (u: Unit[]) => u.reduce((a, q) => a + UNITS[q.t].up, 0);
 /** Dochód z samych prowincji. */
 export const grossIncome = (s: State, f: string) => s.owner.reduce((a, o, i) => o === f ? a + provIncome(s, i) : a, 0);
 export function budget(s: State, f: string) {
-  const l = lands(s, f), inc = Math.round(grossIncome(s, f) * (1 + (C.rule(s, f, 'gov') - 5) * .015) * (s.dip.hard === 3 && f !== s.player ? 1.25 : 1)), trade = X.tradeFlow(s, f), feud = X.vassalFlow(s, f), trib = X.tribute(s, f), over = Math.max(0, l.length - capacity(s, f)), court = Math.round(6 + 6 * l.length ** 1.25 + over * 6), forts = l.reduce((a, i) => a + s.fort[i] * 3, 0), army = s.armies.reduce((a, q) => a + (q.f === f ? unitUp(q.units) : 0), 0), fleet = (s.ships[f] ?? 0) * 2, waste = Math.round(Math.max(0, s.gold[f] - 2000) * .04);
+  const l = lands(s, f), inc = Math.round(grossIncome(s, f) * (1 + (C.rule(s, f, 'gov') - 5) * .015) * F.seeIncome(s, f) * (s.dip.hard === 3 && f !== s.player ? 1.25 : 1)), trade = X.tradeFlow(s, f), feud = X.vassalFlow(s, f), trib = X.tribute(s, f), over = Math.max(0, l.length - capacity(s, f)), court = Math.round(6 + 6 * l.length ** 1.25 + over * 6), forts = l.reduce((a, i) => a + s.fort[i] * 3, 0), army = s.armies.reduce((a, q) => a + (q.f === f ? unitUp(q.units) : 0), 0), fleet = (s.ships[f] ?? 0) * 2, waste = Math.round(Math.max(0, s.gold[f] - 2000) * .04);
   return { income: inc, trade, feud, trib, court, forts, army, fleet, waste, net: inc + trade + feud + trib - court - forts - army - fleet - waste };
 }
 export const capacity = (s: State, f: string) => 10 + 2 * lands(s, f).reduce((a, i) => a + (s.bld[i].kanc ?? 0), 0);
@@ -87,7 +88,7 @@ export function unrestGoal(s: State, i: number) {
 export function unrestWhy(s: State, i: number): [string, number][] {
   const o = s.owner[i]; if (!o) return []; const f = fac(o)!, over = lands(s, o).length - capacity(s, o), w: [string, number][] = [['zwykłe swary', 4]], t = TAX[s.tax[o]].u;
   if (t) w.push([t > 0 ? 'wysoki podatek' : 'niski podatek', t]); if (P[i].faith !== f.faith) w.push(['inna wiara', 14]); if (over > 0) w.push(['za duże państwo', over * 3]); if (P[i].owner !== o && !X.GOALS[o].has(i)) w.push(['obca władza', 12]); if (s.gold[o] < 0) w.push(['długi', 20]);
-  if (s.harvest[i] < .82) w.push(['nieurodzaj', 8]); if (o === 'hre') w.push(['opór książąt', 11]); if (o === 'byz') w.push(['spiski', 11]); if ((s.court.shaky[o] ?? 0) > s.year) w.push(['chwiejny tron', C.ageOf(s, C.king(s, o) ?? { born: 0 } as C.Person) < 16 ? 12 : 7]); { const v = C.rule(s, o, 'int') - 5; if (v) w.push([v > 0 ? 'szpiedzy dworu' : 'nieudolny dwór', -v]); } w.push(...N.unrestBy(s, i)); if (s.bld[i].swia) w.push(['świątynia', -6 * s.bld[i].swia!]); if (s.armies.some(a => a.f === o && a.at === i)) w.push(['obecność armii', -10]);
+  if (s.harvest[i] < .82) w.push(['nieurodzaj', 8]); if (o === 'hre') w.push(['opór książąt', 11]); if (o === 'byz') w.push(['spiski', 11]); if ((s.court.shaky[o] ?? 0) > s.year) w.push(['chwiejny tron', C.ageOf(s, C.king(s, o) ?? { born: 0 } as C.Person) < 16 ? 12 : 7]); { const v = C.rule(s, o, 'int') - 5; if (v) w.push([v > 0 ? 'szpiedzy dworu' : 'nieudolny dwór', -v]); } w.push(...N.unrestBy(s, i), ...F.unrestBy(s, o)); if (s.bld[i].swia) w.push(['świątynia', -6 * s.bld[i].swia!]); if (s.armies.some(a => a.f === o && a.at === i)) w.push(['obecność armii', -10]);
   return w;
 }
 
@@ -200,7 +201,7 @@ function expel(s: State) { for (const a of [...s.armies]) if (s.owner[a.at] && s
 // ---------- koniec roku ----------
 export function endTurn(old: State): State {
   if (old.year >= old.end || old.over) return old; const s = structuredClone(old); s.log = []; s.rep = []; for (const o of s.dip.offers) if (o.k === 'call') X.answerCall(s, o.f, o.foe!, false); s.dip.news = []; s.dip.offers = []; s.dip.ap = X.AP; s.year++;
-  C.courtYear(s); N.nobleYear(s); X.age(s); diplomacy(s); for (let k = 0; k < FACTIONS.length; k++) { const f = FACTIONS[(k * 7 + s.year * 3) % FACTIONS.length].id; if (f !== s.player && lands(s, f).length) aiTurn(s, f); }
+  C.courtYear(s); N.nobleYear(s); F.faithYear(s); X.age(s); diplomacy(s); for (let k = 0; k < FACTIONS.length; k++) { const f = FACTIONS[(k * 7 + s.year * 3) % FACTIONS.length].id; if (f !== s.player && lands(s, f).length) aiTurn(s, f); }
   expel(s);
   for (const a of [...s.armies]) if (a.siege !== null && s.armies.includes(a)) { const i = a.at, o = s.owner[i]; a.siege += siegeRate(s, a); s.gar[i] = Math.round(s.gar[i] * .9); if (a.siege >= .999) { capture(s, i, a.f); if (a.f === s.player || o === s.player) s.log.push(`${P[i].name} ${a.f === s.player ? 'poddaje się Tobie' : 'pada po oblężeniu'}.`); } }
   for (const f of Object.keys(s.work)) if (!lands(s, f).length) delete s.work[f]; else if (--s.work[f].left <= 0) { s.up[f] = [...(s.up[f] ?? []), s.work[f].i]; if (f === s.player) s.log.push(`Ulepszenie gotowe: ${UPS[f][s.work[f].i].name}.`); delete s.work[f]; }
@@ -227,15 +228,15 @@ export function endTurn(old: State): State {
 
 /** Wczytuje zapis. Starsze wersje przechodzą konwersję, uszkodzone dają null. */
 export function revive(j: unknown): State | null {
-  const s = j as State; if (!s || typeof s !== 'object' || !Number.isInteger(s.year) || typeof s.player !== 'string' || !fac(s.player) || ![1, 2, 3, 4, 5].includes(s.v)) return null;
+  const s = j as State; if (!s || typeof s !== 'object' || !Number.isInteger(s.year) || typeof s.player !== 'string' || !fac(s.player) || ![1, 2, 3, 4, 5, 6].includes(s.v)) return null;
   if (![s.owner, s.pop, s.harvest].every(a => Array.isArray(a) && a.length === P.length) || !s.pop.every(Number.isFinite) || !s.gold || !FACTIONS.every(f => Number.isFinite(s.gold[f.id]))) return null;
   if (s.v === 1) return { ...newGame(s.player, s.end - START, s.seed), year: s.year, pop: s.pop, gold: s.gold, harvest: s.harvest };
   if (![s.unrest, s.fort, s.gar, s.bld, s.bq].every(a => Array.isArray(a) && a.length === P.length) || !Array.isArray(s.armies) || !Array.isArray(s.rq) || !s.armies.every(a => a && fac(a.f) && P[a.at] && Array.isArray(a.units) && a.units.every(u => u.t in UNITS && Number.isFinite(u.n)))) return null;
   if (s.v === 2) s.dip = X.newDip();
-  return s.dip && typeof s.dip === 'object' && s.dip.aggr && s.dip.mem && Array.isArray(s.dip.offers) && Array.isArray(s.dip.trib) ? s.v < 4 ? modern(s) : !C.soundCourt(s.court) || !s.up || !s.work ? null : s.v === 4 ? noble(s) : N.soundNob(s.nob) ? s : null : null;
+  return s.dip && typeof s.dip === 'object' && s.dip.aggr && s.dip.mem && Array.isArray(s.dip.offers) && Array.isArray(s.dip.trib) ? s.v < 4 ? modern(s) : !C.soundCourt(s.court) || !s.up || !s.work ? null : s.v === 4 ? noble(s) : !N.soundNob(s.nob) ? null : s.v === 5 ? { ...s, v: VERSION, rel: F.NO_REL(s.year) } : F.soundRel(s.rel) ? s : null : null;
 }
 /** Zapis z etapu 2 lub 3 dostaje dwór i ulepszenia. */
-function modern(o: State): State { const s: State = { ...o, v: VERSION, court: C.NO_COURT(), nob: N.NO_NOB(), up: Object.fromEntries(FACTIONS.map(f => [f.id, []])), work: {} }; C.initCourt(s); N.initNobles(s); return s; }
+function modern(o: State): State { const s: State = { ...o, v: VERSION, court: C.NO_COURT(), nob: N.NO_NOB(), rel: F.NO_REL(o.year), up: Object.fromEntries(FACTIONS.map(f => [f.id, []])), work: {} }; C.initCourt(s); N.initNobles(s); return s; }
 /** Zapis z etapu 4a dostaje możnych i prawa dziedziczenia. */
-function noble(o: State): State { const s: State = { ...o, v: VERSION, nob: N.NO_NOB() }; N.initNobles(s); return s; }
+function noble(o: State): State { const s: State = { ...o, v: VERSION, nob: N.NO_NOB(), rel: F.NO_REL(o.year) }; N.initNobles(s); return s; }
 export { UTS };

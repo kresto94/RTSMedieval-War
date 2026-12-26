@@ -3,6 +3,7 @@ import { FACTIONS } from './factions.ts';
 import { atWar, enemies, fac, lands, roll, type Army, type State } from './game.ts';
 import { remember, strength, say } from './diplo.ts';
 import { lawOf, partition } from './nobles.ts';
+import { CROWNS } from './faith.ts';
 export type Skill = 'war' | 'gov' | 'dip' | 'int';
 export const SKILLS: Record<Skill, [string, string]> = { war: ['Wojna', 'Dowodzenie, gdy sam prowadzi armię.'], gov: ['Zarząd', 'Każdy punkt powyżej 5 to +1,5% dochodu.'], dip: ['Dyplomacja', 'Punkty powyżej 5 poprawiają stosunki.'], int: ['Intryga', 'Każdy punkt powyżej 5 zmniejsza niepokój.'] };
 export type Trait = 'amb' | 'skr' | 'sro' | 'mil' | 'hoj' | 'ska' | 'wal' | 'ost' | 'pob' | 'cyn';
@@ -40,7 +41,7 @@ export const king = (s: State, f: string) => person(s, s.court.king[f]);
 export const ageOf = (s: State, p: Person) => s.year - p.born;
 export const fullName = (p: Person) => p.name + (p.no ? ' ' + (ROM[p.no] ?? p.no) : '');
 export const rulerName = (s: State, f: string) => { const k = king(s, f); return k ? fullName(k) : fac(f)!.ruler; };
-export const rulerTitle = (s: State, f: string) => { const t = fac(f)!.title, k = king(s, f); return k?.sex ? ({ 'książę': 'księżna', 'król': 'królowa', 'król Niemiec': 'królowa Niemiec', 'wielki książę': 'wielka księżna', cesarz: 'cesarzowa', 'książę Apulii': 'księżna Apulii' } as Record<string, string>)[t] ?? t : t; };
+export const rulerTitle = (s: State, f: string) => { const t = fac(f)!.title, k = king(s, f); if (s.rel?.crown[f] && CROWNS[f]) return CROWNS[f][k?.sex ?? 0]; return k?.sex ? ({ 'książę': 'księżna', 'król': 'królowa', 'król Niemiec': 'królowa Niemiec', 'wielki książę': 'wielka księżna', cesarz: 'cesarzowa', 'książę Apulii': 'księżna Apulii' } as Record<string, string>)[t] ?? t : t; };
 export const has = (s: State, f: string, t: Trait) => !!king(s, f)?.tr.includes(t);
 export const load = (s: State, f: string) => s.court.load[f] ?? 0;
 /** Umiejętność panującego. Za dziecko rządzi regent, a ciężkie brzemię odbiera siły. */
