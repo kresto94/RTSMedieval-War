@@ -8,6 +8,8 @@ Lista narastająca. Pozycja znika dopiero po naprawie albo po świadomej decyzji
 4. Test na telefonie: tempo odkryć, szanse w oblężeniach, wpływ pogody i trudność poziomów w odczuciu gracza.
 
 ## Załatwione w tej partii
+- Twarze: osiem typów rysów, mimika, brwi, rzęsy, zmarszczki, zarost i fryzury z pasm (190 portretów od nowa).
+- Domy w dziewięciu scenach wydarzeń: zrąb, szachulec, strzecha, osobne dachówki, okiennice i drzwi. Na ulicach stały tyłem do widza.
 - Podpisany plik APK (projekt w `android/`, klucz poza repozytorium).
 - Grafika: miasta, wojska, stolice, portrety, wydarzenia i pola bitew to rendery 3D.
 - Balans w 200 kampaniach po 100 lat: pierwsze miejsce zajmują Kastylia (23%), Cesarstwo (20%), Bizancjum (19%), Francja (13%), Anglia (10%), Egipt (8%), Polska i Węgry (po 3%).

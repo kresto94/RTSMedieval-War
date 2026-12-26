@@ -1,6 +1,6 @@
 # Portrety: python portrait.py <katalog> <plik zadań json> [co ile] [od którego]
 import sys,os,json,time;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-import numpy as np,bpy,math;from human import *;import mats as m;from stage import *
+import numpy as np,bpy,math;from human import *;import mats as m;from stage import *;import face as fc
 EY=np.array([V[np.unique(np.concatenate([F[k] for k in range(len(F)) if G[k]==f'helper-{s}-eye']))].mean(0) for s in 'lr']);EC=EY.mean(0);ex=abs(EY[0,0])
 def rel(c):return abs(c[0]),c[1]-EC[1],EC[2]-c[2]          # bok, nad okiem, w głąb (dm)
 def hairline(d):return np.interp(d,[-.2,.25,.6,.85,1.0,1.15,1.6],[.60,.58,.42,.02,.02,-.35,-.78])
@@ -93,48 +93,56 @@ def hem(line,w,mat,out=.003):
     for q,p in zip(sp.points,line):q.co=(*p,1)
     cu.materials.append(mat);o=bpy.data.objects.new('hem',cu);bpy.context.scene.collection.objects.link(o);return o
 BID=np.unique(np.concatenate([F[k] for k in pick('body')]))
-def blush(o,age,sex):
+def blush(o,age,sex,stub=.5):
     p=V[BID];x=abs(p[:,0]);y=p[:,1]-EC[1];d=EC[2]-p[:,2];lip=np.exp(-(((x)/.24)**4+((y+.735)/.075)**4))*(d<.3);ck=np.exp(-(((x-.42)/.22)**2+((y+.38)/.22)**2))*(d<.7);no=np.exp(-((x/.16)**2+((y+.40)/.13)**2))*(d<.1);ear=((x>.72)&(abs(y+.1)<.45)&(d>.6)&(d<1.3))*.5;a=np.clip(lip*(1. if sex else .75)+ck*.42+no*.35+ear,0,1);at=o.data.attributes.new('red','FLOAT','POINT');at.data.foreach_set('value',a.astype(np.float32));so=np.exp(-(((x-.32)/.24)**2+((y+.02)/.17)**2))*(d<.5);a2=o.data.attributes.new('sock','FLOAT','POINT');a2.data.foreach_set('value',so.astype(np.float32))
+    wr=np.exp(-((y-.62)/.24)**4)*np.exp(-(x/.62)**4)*(d<.6);cr=np.clip(np.exp(-(((x-.72)/.14)**2+((y+.02)/.20)**2))*(d<.75)+np.exp(-(((x-.34)/.20)**2+((y+.24)/.07)**2))*(d<.5)*.8,0,1)
+    sm=lambda q,a,b:np.clip((q-a)/(b-a),0,1);st=sm(-y,.42,.62)*sm(1.5+y,0,.25)*(1-sm(d,.75,1.0))*(1-lip)*(1-np.exp(-((x/.30)**4+((y+.52)/.05)**2))*.3)*(0 if sex or age<18 else stub)
+    for nm,q in(('wr',wr),('cr',cr),('stub',st)):z_=o.data.attributes.new(nm,'FLOAT','POINT');z_.data.foreach_set('value',q.astype(np.float32))
 def portrait(job,out):
     cu,age,sex,seed,hat=job['cu'],job['age'],job['sex'],job['seed'],job['hat'];rng=np.random.default_rng(seed*97+len(cu)*7+ord(cu[0])*3+int(sex)*1000);s=reset(job.get('w',320),job.get('h',360),job.get('spp',56),True,.12);world((.22,.21,.23),.55)
     sx='female' if sex else 'male';ex_={};U=lambda a,b:float(rng.uniform(a,b))
-    for grp,ks in (('head',['head-square','head-oval','head-rectangular','head-round','head-triangular']),):ex_[f'{grp}/{ks[int(rng.integers(len(ks)))]}']=U(.2,.7)
-    for a,b,k in(('nose/nose-hump-incr','nose/nose-hump-decr',.8),('chin/chin-prominent-incr','chin/chin-prominent-decr',.6),('chin/chin-width-incr','chin/chin-width-decr',.6),('mouth/mouth-scale-horiz-incr','mouth/mouth-scale-horiz-decr',.5),('forehead/forehead-scale-vert-incr','forehead/forehead-scale-vert-decr',.4),('head/head-scale-vert-incr','head/head-scale-vert-decr',.5),('nose/nose-scale-vert-incr','nose/nose-scale-vert-decr',.5),('nose/nose-width1-incr','nose/nose-width1-decr',.4)):
-        q=U(-k,k)
-        try:target(a if q>0 else b);ex_[a if q>0 else b]=abs(q)
-        except FileNotFoundError:pass
-    ex_['*cheek/@-cheek-bones-incr']=U(0,.6);ex_['*eyes/@-eye-height2-decr']=U(0,.35)
+    ex_=fc.features(rng,seed,sex,age)
     if age<5:base,mix='baby',('child',(age/5)*.6)
     elif age<13:base,mix='child',None
     elif age<19:base,mix='child',('young',(age-12)/7)
     else:base,mix='young',('old',min(1,max(0,(age-24)/44)))
-    if age>30:ex_['head/head-age-incr']=min(.9,(age-30)/45);ex_['*eyes/@-eye-bag-incr']=min(.6,(age-30)/70)
-    v0=shape(sx,base,'average',['average','maxweight'.replace('weight','') ][0] if seed%5 else 'max',ex_,mix);turn=(-10 if seed%2 else 12)+U(-3,3);v,E=pose(v0,{'upperarm01.L':(0,40,0),'upperarm01.R':(0,-40,0),'head':(U(-2,4),U(-2,2),turn),'neck02':(0,0,turn*.5)});R=E['head'][2]
-    sk=SK[cu][seed%2];bo=part(v,pick('body'),m.skin(sk),name='body',sub=2);blush(bo,age,sex)
+    if age>30:ex_['head/head-age-incr']=min(1.,(age-28)/38);ex_['*eyes/@-eye-bag-incr']=ex_.get('*eyes/@-eye-bag-incr',0)+min(.6,(age-30)/60);ex_['mouth/mouth-laugh-lines-in']=min(.8,(age-28)/40)
+    v0=shape(sx,base,'average','max' if seed%5==0 and age>24 else 'average',ex_,mix);turn=(-10 if seed%2 else 12)+U(-3,3);v,E=pose(v0,{'upperarm01.L':(0,40,0),'upperarm01.R':(0,-40,0),'head':(U(-2,4),U(-2,2),turn),'neck02':(0,0,turn*.5)});R=E['head'][2]
+    sk=SK[cu][seed%2];bo=part(v,pick('body'),fc.skin(sk,age),name='body',sub=3);blush(bo,age,sex,.35+.55*float(rng.random()))
     hc=HR[cu][seed%3];gray=max(0,min(1,(age-42)/24));mixc=lambda a,b,k:'#'+''.join('%02x'%round(int(a[i:i+2],16)*(1-k)+int(b[i:i+2],16)*k) for i in(1,3,5));hc=mixc(hc,'#d3cec4',gray);hm=m.hair(hc)
     ec=['#5f7f8c','#6d5a3a','#4d6a50'][int(rng.integers(3))] if cu not in('byz','ital','isl') else '#4a3220'
     for sd in 'lr':
         ids=np.unique(np.concatenate([F[k] for k in range(len(F)) if G[k]==f'helper-{sd}-eye']));w=v[ids];r=(w.max(0)-w.min(0)).max()/2;bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=24,radius=1,location=(w.max(0)+w.min(0))/2);o=bpy.context.object;o.scale=(r,)*3;o.rotation_euler=(0,0,math.radians(turn*1.5-turn*.8));o.data.materials.append(m.eye(ec));bpy.ops.object.shade_smooth()
     up=R@np.array([0,0,1.]);fw=R@np.array([0,-1.,0])
     # włosy
-    cover=hat in('veil','turban','hood');P0,Nn=scatter(v,SCALP,20000 if not cover else 2500,rng);HB=v[np.unique(np.concatenate([F[k] for k in SCALP]))];hc_=(HB.max(0)+HB.min(0))/2;top=HB[:,2].max();rx=(HB[:,0].max()-HB[:,0].min())/2;ry=(HB[:,1].max()-HB[:,1].min())/2
+    cover=hat in('veil','turban','hood');P0,Nn=scatter(v,SCALP,34000 if not cover else 2500,rng);HB=v[np.unique(np.concatenate([F[k] for k in SCALP]))];hc_=(HB.max(0)+HB.min(0))/2;top=HB[:,2].max();rx=(HB[:,0].max()-HB[:,0].min())/2;ry=(HB[:,1].max()-HB[:,1].min())/2
     bald=not sex and age>52 and seed%3==0
     if bald:keep=P0[:,2]<top-.055;P0,Nn=P0[keep],Nn[keep]
     if age<2:ln=.012
     elif sex:ln=.17 if not cover else .012
     else:ln={'west':.13,'slav':.12,'nord':.20,'celt':.21,'rus':.13,'byz':.10,'ital':.075,'isl':.05}[cu]*U(.8,1.2)*(.6 if age<13 else 1)
-    back=np.clip((P0[:,1]-hc_[1])/ry,-1,1);side=np.c_[np.sign(P0[:,0]-hc_[0])*.9,np.full(len(P0),.25),np.full(len(P0),-.25)];part_=np.clip(1-np.abs(P0[:,0]-hc_[0])/.03,0,1)
-    D=Nn*.55+side*.75;Ls=ln*rng.uniform(.7,1.1,len(P0));fr=P0[:,1]<hc_[1]-ry*.35
-    if not cover:Ls[fr]*=.34;D[fr]=D[fr]*np.array([1.7,.6,.4])
-    strands('hair',P0+Nn*.0005,D,Ls,hm,.00048,10,.42 if ln>.06 else .15,.035 if cu in('celt','byz','ital') else .01,.55,rng,.0015 if cu in('celt','byz') else .0005)
-    
+    rz=max(rx,ry)*1.02;cs=np.array([hc_[0],hc_[1],top-rz]);RR=np.array([rx,ry,rz]);hatz=top-.075 if hat not in('none',) else 9.;sty=seed%4 if not sex else 1
+    closed=hat in('fur','cap','tiara','corno','turban')
+    if closed and not cover:q_=P0[:,2]<top-.078;P0,Nn=P0[q_],Nn[q_]          # pod czapką nie ma włosów, wystają tylko boki i tył
+    if not cover and age>=2:
+        ng=520;gi=rng.choice(len(P0),min(ng,len(P0)),replace=False);G0,GN=P0[gi],Nn[gi];sx_=np.sign(G0[:,0]-hc_[0]+(.012 if seed%3 else -.012)*(seed%2*2-1));fy=np.clip((hc_[1]-G0[:,1])/ry,-1,1);hi=np.clip((G0[:,2]-cs[2])/rz,0,1)
+        short=ln<.09
+        if short or sty==3 and cu in('west','ital','byz','isl'):   # krótko przycięte, grzywka na czoło
+            D0=GN*.5+np.c_[(G0[:,0]-hc_[0])*3,-fy*.9-.15,-np.ones(len(G0))*.25];Lg=np.where(fy>.25,.050,.062)*rng.uniform(.85,1.15,len(G0));kw=dict(grav=.10,wave=.003,curl=.0035 if cu in('byz','ital','isl') else .001,clump=.62,frizz=.0022)
+            if hat!='none':D0=GN*.12+np.c_[sx_*.25,.55*np.ones(len(G0)),-.8*np.ones(len(G0))];Lg=Lg*np.where(G0[:,2]>top-.085,.42,.8);kw=dict(grav=.30,wave=.002,curl=.0012,clump=.5,frizz=.0010)
+        elif sty==2 or bald:                                        # zaczesane do tyłu
+            D0=GN*.45+np.c_[sx_*.25,np.ones(len(G0))*1.0,hi*.15];Lg=ln*1.15*rng.uniform(.85,1.1,len(G0));kw=dict(grav=.38,wave=.006,curl=0,clump=.72,frizz=.0016)
+        else:                                                       # przedziałek i pasma na boki
+            D0=GN*.20+np.c_[sx_*1.0,.42*np.ones(len(G0))+fy*.25,-.05*np.ones(len(G0))];Lg=ln*1.1*rng.uniform(.82,1.1,len(G0));kw=dict(grav=.52,wave={'celt':.012,'byz':.010,'ital':.009,'west':.007}.get(cu,.005)*(1.3 if seed%2 else .6),curl=.004 if cu in('celt','byz') and seed%2 else 0,clump=.70,frizz=.0018)
+        fc.locks('hair',P0+Nn*.0004,G0,D0,Lg,hm,rng,.00036,14,skull=(cs,RR,(hatz,1.015,1.04 if short else 1.055)+((1,) if short or sty==3 and cu in('west','ital','byz','isl') else ())),**kw)
+    rngw=float(rng.uniform(-.2,.45))*(1 if not sex else .5)
     def bk(q):
-        x=(abs(q[:,0])-.12)/.44;y=q[:,1]-EC[1];w=(.034 if not sex else .021)*(1.15-.75*np.clip(x,0,1));yc=.165+.085*np.sin(np.clip(x,0,1)*2.3);return (x>0)&(x<1)&(np.abs(y-yc+rng.normal(0,.006,len(x)))<w)
-    P1,N1,_=scatter2(v,BROW,700 if not sex else 420,rng,bk);mid=(v[np.unique(np.concatenate([F[k] for k in BROW]))][:,0]).mean();strands('brow',P1+N1*.0003,N1*.10+np.c_[np.sign(P1[:,0]-mid)*1.,np.zeros(len(P1)),np.full(len(P1),.10)],rng.uniform(.004,.008,len(P1)),m.hair(mixc(hc,'#2a1c12',.35)), .00024 if not sex else .00018,4,.02,.01,0,rng)
+        x=(abs(q[:,0])-.12)/.44;y=q[:,1]-EC[1];w=(.043 if not sex else .029)*(.95+rngw)*(1.1-.72*np.clip(x,0,1)**1.5);yc=.150+.060*np.sin(np.clip(x,0,1)*2.2);return (x>0)&(x<1)&(np.abs(y-yc+rng.normal(0,.010,len(x)))<w)
+    P1,N1,_=scatter2(v,BROW,1500 if not sex else 900,rng,bk);mid=(v[np.unique(np.concatenate([F[k] for k in BROW]))][:,0]).mean();strands('brow',P1+N1*.0002,N1*.22+np.c_[np.sign(P1[:,0]-mid)*1.,np.zeros(len(P1)),np.full(len(P1),.28)],rng.uniform(.005,.0095 if not sex else .007,len(P1)),m.hair(mixc(hc,'#2a1c12',.55-.35*gray)),.00030 if not sex else .00024,5,.05,.02,.25,rng);fc.lashes(v,{q:v[np.unique(np.concatenate([F[k] for k in range(len(F)) if G[k]==f'helper-{q}-eye']))].mean(0) for q in 'lr'},m.hair(mixc(hc,'#1c120d',.75)),rng,1.15 if sex else .8)
     if not sex and age>=19:
         st=rng.integers(4);bl={'west':[.012,.03,0,.045],'slav':[.014,0,.03,0],'nord':[.07,.10,.045,.08],'celt':[.05,.03,.07,.02],'rus':[.08,.06,.10,.05],'byz':[.06,.045,.075,.05],'ital':[0,.014,.03,.02],'isl':[.05,.035,.06,.045]}[cu][st]*(.5 if age<27 else 1)*(1.35 if age>58 else 1)
         if bl:
-            P2,N2=scatter(v,BEARD,13000,rng);cz=np.clip((P2[:,2]-P2[:,2].min())/(P2[:,2].max()-P2[:,2].min()),0,1);strands('beard',P2,N2*.7+np.array([0,-.25,-.9]),bl*(1-cz*.72)*rng.uniform(.7,1.1,len(P2)),hm,.0004,8,.3,.06 if bl>.03 else .03,.35,rng)
+            P2,N2=scatter(v,BEARD,17000,rng);cz=np.clip((P2[:,2]-P2[:,2].min())/(P2[:,2].max()-P2[:,2].min()),0,1);gi=rng.choice(len(P2),420,replace=False);fc.locks('beard',P2,P2[gi],N2[gi]*.8+np.array([0,-.2,-.75]),bl*1.1*(1-cz[gi]*.72)*rng.uniform(.8,1.12,420),hm,rng,.00034,10,grav=.16,wave=.004 if bl>.03 else .001,curl=.0028 if cu in('byz','celt','isl','ital') and bl>.025 else .0008,clump=.60 if bl>.03 else .3,frizz=.0022 if bl>.03 else .0010)
         if bl or cu=='slav':P3,N3=scatter(v,STACHE,2200,rng);strands('mous',P3,N3*.45+np.c_[np.sign(P3[:,0]-P3[:,0].mean())*1.,np.zeros(len(P3)),np.full(len(P3),-.45)],rng.uniform(.016,.03 if cu!='slav' else .042,len(P3)),hm,.0004,6,.18,.03,.4,rng)
     # strój
     c1,c2=job.get('col') or CL[cu];lux=job.get('lux',1);nk=E['neck01'][0];tun=pick('helper-tights',lambda c,b:'finger' not in b)

@@ -1,6 +1,7 @@
 # Obrazy wydarzeń, oblężeń, krucjat i nauki: python events.py <katalog> [nazwa,...]
 import sys,os,time;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from scene import *;import scene as SCN;import build3;import soldier as SO;from soldier import figure,tube,rev,plate,weapon
+from houses import house,flathouse,tiles,thatch,litter
 ship_=build3.ship;_fig={}
 def put(s,t,cu,fr,x,y,a=0.,col='#a8232c',z=None,k=1.,**K):
     """a: obrót w stopniach; 0 patrzy w stronę kamery. Powtórki używają tych samych siatek."""
@@ -31,7 +32,7 @@ FX=[]
 def fire(s,x,y,z,h,power=300,n=26):
     """Duży ogień powstaje w fx.py, mały (świeca, pochodnia) to bryła."""
     light('POINT',(x,y-h*.2,z+h*.5),(0,0,0),power,h*.3,(1,.50,.16))
-    if h>=1:FX.append(('f',(x,y,z),h,0,None));return
+    if h>=1:FX.append(('f',(x,y,z),h,1 if z>2 else 0,None));return
     r=s.rng;hot=m.flat('#ffa030',.5,0.,5.);org=m.flat('#ff5a10',.5,0.,3.);red=m.flat('#c82c06',.5,0.,1.6)
     for i in range(n):
         k=r.random();a=r.random()*6.28;q=r.random()**.6*h*.36;hh=h*(1-q/(h*.42))*r.uniform(.5,1);px,py=x+math.cos(a)*q,y+math.sin(a)*q;w=hh*.15;pts=[(px+math.sin(t*5+a)*w*.7*t,py,z+hh*t) for t in np.linspace(0,1,8)];tube(pts,[w*(1.05-t)**.8*(.6+1.3*t*(1-t)*2) +.004 for t in np.linspace(0,1,8)],[hot,org,red][int(k*3)] if q>h*.10 else hot,'fl',7)
@@ -76,7 +77,11 @@ fl=lambda k=.3,q=.12:(lambda x,y:k*noise2(x*q,y*q,3)+.10*noise2(x*.9,y*.9,6))
 DIRT=lambda:ground('#a08a62','#84704c','#b8a078',rock='#8b8478',slope=.3)
 def street(s,wall,roof,n=7,y0=18,gap=6.5,cu='h',glow=None):
     for sd in(-1,1):
-        for i in range(n):x=sd*(gap+3+i*.5);y=y0+i*8.4;(flathouse(s.B,x+sd*1.5,y,7,7.4,5+s.rng.random()*2,0,wall[i%len(wall)],0,True,None,glow) if cu=='f' else house(s.B,x+sd*1.5,y,6.6,7.6,4+s.rng.random()*1.6,0,wall[(i+(sd>0))%len(wall)],roof[i%len(roof)],s.rng.uniform(-.1,.1)+(1.57 if sd>0 else -1.57),4.2,True,True,glow,m.wood('#5e3f24')))
+        for i in range(n):
+            x=sd*(gap+3+i*.35)+sd*1.;y=y0+i*8.2;a=(1.57 if sd<0 else -1.57)+s.rng.uniform(-.09,.09)
+            if cu=='f':flathouse(s.B,x,y,7,7.4,5+s.rng.random()*2,0,wall[i%len(wall)],a,True,None,glow)
+            else:house(s.B,x,y,6.8,7.4,4.5+s.rng.random()*1.3 if wall[(i+(sd>0))%len(wall)].name.startswith('pl') else 3.2+s.rng.random()*.8,0,wall[(i+(sd>0))%len(wall)],roof[i%len(roof)],a,4.2,True,(i+(sd>0))%2==0,glow,m.wood('#5e3f24'))
+    litter(s,gap=gap,y=(3,y0+n*5))
 TB=lambda:m.wood('#5e3f24')
 def dwor(o):
     s=Sc(31,hz='#4a3222',D=140,spp=int(os.environ.get('SPP','34')),amb=.0,sp=.0,exp=.5);f=lambda x,y:0*x;s.fn=f;B=s.B;st=stone('#b09c7c',.6);fl_=stone('#8a7860',.9);_fig.clear();wd=m.wood('#5e3f24',.4);gd=m.gold()
@@ -112,7 +117,7 @@ def pole(o):
     cart(s,-9,26,.7);quarter(s,[(-22,58),(-12,66),(12,70),(24,62)],[logs()],[thatch()],1.,'t');s.wood(['oak','birch'],70,(-90,90),(74,200),(8,14));s.wood('oak',2,(14,20),(26,40),(9,11));fin(s,o,(-.5,-2.6,2.8),(-.4,20,1.7),32)
 def pozar(o):
     s=start(34,fl(.2),DIRT(),(.4,.3,.35),hz='#3a2420',D=170.,top='#141c34',hor='#5a2c1c',cloud=.6,ccol='#8a4428',cdark='#1c1a24',amb=1.3,sp=1.6,scol=(.6,.7,1),exp=1.);wd=logs('#7a5636');gl=m.flat('#ffb050',.5,0.,9.);street(s,[wd,plaster('#cbb48c')],[thatch(),thatch('#8a7040')],6,17,8.4,'h',gl)
-    for x,y,h,p in((-9.6,17,5.5,900),(10.4,25,6.5,1500),(-10,34,6,1300),(9.8,42,5,900)):fire(s,x,y,4.,h,p,26);smoke(s,x,y,8,26,2.4,'#5a4a42',14)
+    for x,y,h,p in((-9.4,18,5.,900),(10.2,26,6.,1500),(-10.4,34,6,1300),(9.8,42,5,900)):fire(s,x,y,5.2,h,p,26);smoke(s,x,y,9,26,2.4,'#5a4a42',14)
     run={'upperarm01.L':(.7,-.4,.8),'lowerarm01.L':(.1,-.2,1),'upperarm01.R':(-.5,-.7,-.4),'lowerarm01.R':(.2,-1,.4)}
     for i,(x,y,a) in enumerate(((-2.4,10,-25),(1.6,12,30),(3.4,9,-60),(-.6,17,10),(2.4,21,-15),(-3.4,20,70))):folk(s,x,y,a,i,aim=run if i%2==0 else None)
     [barrel(s.B,x,y,s.z(x,y),.9) for x,y in((-4.4,8),(-5,8.8))];[box(s.B,m.wood('#2a1a10'),x,y,.25,3.,s.z(x,y)+.05,s.z(x,y)+.3,a) for x,y,a in((4.6,13,.9),(5,14,.3))];fin(s,o,(-.2,-2.6,2.9),(0,19,3.),32)
@@ -162,7 +167,7 @@ def zaraza(o):
 def najazd(o):
     s=start(41,lambda x,y:.7*noise2(x*.06,y*.06,3)+3*ss(40,140,y),ground('#97904a','#7d7638','#ab985c'),(-.5,.3,.25),hz='#c98a5a',D=190.,top='#6a5a6c',hor='#f2a45a',cloud=.7,ccol='#f0a868',cdark='#7a5a60',scol=(1,.62,.32),sp=5.)
     for i,(t,x,y,a,fr) in enumerate((('harch',-3.4,11,14,3),('light',1.6,9.6,-6,1),('harch',4.8,14,-14,4),('light',-1.2,16.5,6,2),('harch',-7.2,18,18,1),('harch',7.6,20,-16,3),('light',2.4,22,-4,1),('harch',-4,26,8,2),('light',9.6,28,-14,2),('harch',-10,29,16,1))):put(s,t,'rus' if i%3 else 'isl',fr,x,y,a,['#6b3f22','#2f4a5a','#7a2a24'][i%3])
-    for x,y in((-20,46),(16,52),(26,46),(-8,60)):house(s.B,x,y,7,9,3,s.z(x,y),logs(),thatch(),.3,5.4);fire(s,x,y,s.z(x,y)+3,7,700,18);smoke(s,x,y,10,34,3,'#4a3c38',14)
+    for x,y in((-20,46),(16,52),(26,46),(-8,60)):house(s.B,x,y,7,9,3,s.z(x,y),logs(),thatch(),.3,5.4);fire(s,x,y,s.z(x,y)+4.6,6,700,18);smoke(s,x,y,10,34,3,'#4a3c38',14)
     s.grass(30000,.45,'#a89a4a',x=(-26,26),y=(1,50));fin(s,o,(0,-3,2.2),(0,18,2.6),32)
 def oboz(o):
     s=start(42,lambda x,y:.6*noise2(x*.06,y*.06,3)+4*ss(50,160,y),ground(),(.6,-.3,.22),hz='#c9a88a',D=230.,top='#5a6f9a',hor='#f4b878',ccol='#ffd0a0',scol=(1,.70,.42),sp=4.2);C=[('#a8232c','#efe4cc'),('#2c4f9e','#efe4cc'),('#d9a336','#7a2430'),('#3f7a4a','#efe4cc')]
@@ -171,14 +176,14 @@ def oboz(o):
     put(s,'spear','west',0,-3,11.6,65,'#a8232c');put(s,'axe','nord',0,2.8,11.4,-60,'#2c4f9e');put(s,'bow','west',0,-1.8,14.6,30,'#3f7a4a');put(s,'spear','west',0,2.2,15,-25,'#d9a336');folk(s,-3.9,14,60,2);put(s,'knight','west',0,7,12,40,'#a8232c');folk(s,5,10.4,-110,3)
     [barrel(s.B,x,y,s.z(x,y)) for x,y in((-5.6,9),(-6.3,9.7))];crate(s.B,-5.2,10.5,s.z(-5,10),.8,.4);s.wood(['oak','pine'],50,(-90,90),(66,200),(9,14));s.grass(26000,.3,x=(-26,26),y=(1,44));fin(s,o,(0,-2.8,2.7),(0,18,2.5),32)
 def port(o):
-    s=start(43,lambda x,y:-3+3.6*ss(4,-1,x+.0*y)+0*y,stone('#b0a088',.9),(-.6,-.35,.36),D=420.,hor='#f2d8b0');s.water('#24525c');wd=m.wood('#7a5a3a',.5);B=s.B;pl=plaster('#e6d2ac');T=tiles('#a8553a')
+    s=start(43,lambda x,y:-3+3.6*ss(4,-1,x+.0*y)+0*y,stone('#b0a088',.9),(.62,-.42,.40),D=420.,hor='#f2d8b0');s.water('#24525c');wd=m.wood('#7a5a3a',.5);B=s.B;pl=plaster('#e6d2ac');T=tiles('#a8553a')
     for i in range(7):house(B,-11-i*.4,14+i*8.6,7.4,8,5+s.rng.random()*2.4,.6,[pl,plaster('#d8a878'),plaster('#efe0c2')][i%3],T,1.57,4.4,True,True)
     for i in range(16):
         box(B,wd,4+i*.62,13,.56,3,.95,1.1)
         if i%4==0:[lathe(B,m.wood('#5a3f26'),4+i*.62,13+q,[(.16,-3),(.15,1.7)],10) for q in(-1.5,1.5)]
     ship_(B,9.5,19.5,.1,9,.08,'#e8dcc0','#2c4f9e','kog');ship_(B,15,34,.1,9,-.15,'#d9b450','#a8232c','kog');ship_(B,30,62,.1,9,.4,'#e8dcc0','#3f7a4a','kog');ship_(B,8,46,.1,8,.1,None,kind='kog');s.fn=lambda x,y:0*x+.62
     for i,(x,y,a) in enumerate(((-1.6,9.6,40),(.4,11.6,-120),(-3.2,14,100),(1.4,15,90),(-1.8,18,10),(-4,21,60),(-.4,25,-30))):folk(s,x,y,a,i)
-    [barrel(B,x,y,.6) for x,y in((-3.2,7.6),(-3.9,8.2),(-3.4,8.8),(1.2,18.4))];[crate(B,x,y,z,.85,a) for x,y,z,a in((1.2,7.4,.6,.2),(2.1,7.9,.6,.5),(1.6,7.6,1.28,.3),(-5,12,.6,.1))];[sack(B,x,y,.6) for x,y in((-1.4,7.2),(-.8,7.5),(2.2,20))];s.mount(320,90,4,None,'#8a8c84',900,400);fin(s,o,(-.4,-2.6,3.4),(3,20,2.8),30)
+    [barrel(B,x,y,.6) for x,y in((-3.2,7.6),(-3.9,8.2),(-3.4,8.8),(1.2,18.4))];[crate(B,x,y,z,.85,a) for x,y,z,a in((-5.6,8.6,.6,.2),(-6.5,9.1,.6,.5),(-6.,8.8,1.28,.3),(-1.2,13,.6,.1))];[sack(B,x,y,.6) for x,y in((-1.4,7.2),(-.8,7.5),(2.2,20))];s.mount(320,90,4,None,'#8a8c84',900,400);fin(s,o,(-.4,-2.6,3.4),(3,20,2.8),30)
 def kopalnia(o):
     s=start(44,lambda x,y:.6*noise2(x*.1,y*.1,3)+17*ss(17,42,y+.02*x*x)*(.8+.4*noise2(x*.12,y*.12,5)),ground('#8a7c5c','#6d6248','#9c8c6a',rock='#7d766c',slope=.74),(-.6,-.5,.45),D=260.);z=0;B=s.B;wd=m.wood('#6e4e30',.6)
     for x,y in((-5,20),(6,21)):
