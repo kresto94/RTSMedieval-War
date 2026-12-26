@@ -11,6 +11,9 @@ import * as X from './diplo.ts';
 import * as C from './people.ts';
 import * as N from './nobles.ts';
 import * as F from './faith.ts';
+import * as E from './events.ts';
+import { eventImg } from './evart.ts';
+import { audio, setMood, setMusic, sfx, unlock, type Mood } from './sound.ts';
 import { houseImg } from './housearms.ts';
 import { eliteOf, SKN, UPS } from './elite.ts';
 import * as G from './game.ts';
@@ -99,24 +102,24 @@ function openProv(i: number) {
 }
 function openLand(id: string) {
   const f = fac(id)!, l = lands(game, id), b = budget(game, id), r = ranking(game), k = r.findIndex(q => q.f.id === id) + 1; pickArmy(-1); if (sel >= 0) { sel = -1; view.select(-1); }
-  openPanel(`<header><img class="face" src="${face(id)}" alt="">${armsSvg(id)}<div><h2>${f.name}</h2><p>${C.rulerName(game, id)}, ${C.rulerTitle(game, id)}</p></div></header><div class="stats">${stat('castle', String(l.length), 'prowincje')}${stat('village', num(people(game, id)) + ' tys.', 'ludność')}${stat('laurel-crown', k + '.', 'miejsce')}</div>${landWar(id)}
-  <dl>${f.trait ? `<dt>Cecha</dt><dd>${f.trait}</dd><dt>Cel</dt><dd>${f.goal}</dd>` : ''}<dt>Wiara</dt><dd>${FAITH[f.faith][0]}</dd><dt>Skarbiec</dt><dd>${num(game.gold[id])} grzywien</dd><dt>Dochód</dt><dd>+${num(b.income)} rocznie</dd>${b.trade ? `<dt>Umowy handlowe</dt><dd>+${num(b.trade)}</dd>` : ''}${b.feud ? `<dt>${b.feud > 0 ? 'Daniny wasali' : 'Danina dla seniora'}</dt><dd>${b.feud > 0 ? '+' : '−'}${num(Math.abs(b.feud))}</dd>` : ''}${b.trib ? `<dt>Trybuty</dt><dd>${b.trib > 0 ? '+' : '−'}${num(Math.abs(b.trib))}</dd>` : ''}<dt>Dwór</dt><dd>−${num(b.court)}</dd><dt>Twierdze</dt><dd>−${num(b.forts)}</dd><dt>Żołd</dt><dd>−${num(b.army)}</dd><dt>Flota</dt><dd>−${num(b.fleet)}</dd>${b.waste ? `<dt>Kradzież i hojność</dt><dd>−${num(b.waste)}</dd>` : ''}<dt>Ludzie pod bronią</dt><dd>${num(G.armed(game, id))}</dd><dt>Ziemie</dt><dd>${l.map(i => `<button class="link" data-prov="${i}">${P[i].name}</button>`).join(', ')}</dd></dl>`, id); dirty = true;
+  openPanel(`<header><img class="face" src="${face(id)}" alt="">${armsSvg(id)}<div><h2>${f.name}</h2><p>${C.rulerName(game, id)}, ${C.rulerTitle(game, id)}</p></div></header><div class="stats">${stat('castle', String(l.length), 'prowincje')}${stat('village', num(people(game, id)) + ' tys.', 'ludność')}${stat('laurel-crown', k + '.', 'miejsce')}</div>${id === game.player ? tutBox() : ''}${landWar(id)}${goalBox(id)}
+  <dl>${f.trait ? `<dt>Cecha</dt><dd>${f.trait}</dd>` : ''}<dt>Wiara</dt><dd>${FAITH[f.faith][0]}</dd><dt>Skarbiec</dt><dd>${num(game.gold[id])} grzywien</dd><dt>Dochód</dt><dd>+${num(b.income)} rocznie</dd>${b.trade ? `<dt>Umowy handlowe</dt><dd>+${num(b.trade)}</dd>` : ''}${b.feud ? `<dt>${b.feud > 0 ? 'Daniny wasali' : 'Danina dla seniora'}</dt><dd>${b.feud > 0 ? '+' : '−'}${num(Math.abs(b.feud))}</dd>` : ''}${b.trib ? `<dt>Trybuty</dt><dd>${b.trib > 0 ? '+' : '−'}${num(Math.abs(b.trib))}</dd>` : ''}<dt>Dwór</dt><dd>−${num(b.court)}</dd><dt>Twierdze</dt><dd>−${num(b.forts)}</dd><dt>Żołd</dt><dd>−${num(b.army)}</dd><dt>Flota</dt><dd>−${num(b.fleet)}</dd>${b.waste ? `<dt>Kradzież i hojność</dt><dd>−${num(b.waste)}</dd>` : ''}<dt>Ludzie pod bronią</dt><dd>${num(G.armed(game, id))}</dd><dt>Ziemie</dt><dd>${l.map(i => `<button class="link" data-prov="${i}">${P[i].name}</button>`).join(', ')}</dd></dl>`, id); dirty = true;
 }
 function openRank() { openPanel(`<header><div><h2>Potęgi świata</h2><p>Rok ${game.year}. Prestiż liczy się z ziem, ludności, dochodu i wojska.</p></div></header><ol class="rank">${ranking(game).filter(r => r.n).map(r => `<li${r.f.id === game.player ? ' class="me"' : ''}><button data-land="${r.f.id}">${armsSvg(r.f.id)}<span>${r.f.name}</span><small>${r.n} prow.</small><b>${num(r.score)}</b></button></li>`).join('')}</ol>`); }
 function openMenu() {
   const slots = [1, 2, 3, 4, 5].map(n => [n, revive(store.get('slot' + n))] as const);
-  openPanel(`<header><div><h2>Kronika</h2><p>Gra zapisuje się sama po każdej turze.</p></div></header><div class="slots">${slots.map(([n, s]) => `<div>${s ? armsSvg(s.player) : armsSvg('none')}<span>${s ? `<b>${fac(s.player)!.name}</b> rok ${s.year}` : 'Puste miejsce'}</span><button data-save="${n}">Zapisz</button>${s ? `<button data-load="${n}">Wczytaj</button>` : ''}</div>`).join('')}</div><div class="row"><button data-act="title">Ekran tytułowy</button></div><p class="fine">Mapa: Natural Earth. Figury herbów i ikony: Game-icons.net, licencja CC BY 3.0. Kroje: Grenze Gotisch i Alegreya Sans, licencja OFL.</p>`);
+  openPanel(`<header><div><h2>Kronika</h2><p>Gra zapisuje się sama po każdej turze.</p></div></header><div class="slots">${slots.map(([n, s]) => `<div>${s ? armsSvg(s.player) : armsSvg('none')}<span>${s ? `<b>${fac(s.player)!.name}</b> rok ${s.year}` : 'Puste miejsce'}</span><button data-save="${n}">Zapisz</button>${s ? `<button data-load="${n}">Wczytaj</button>` : ''}</div>`).join('')}</div><div class="row"><button data-act="title">Ekran tytułowy</button><button data-snd="m" aria-pressed="${audio.music}">Muzyka: ${audio.music ? 'gra' : 'wyłączona'}</button><button data-snd="s" aria-pressed="${audio.sfx}">Dźwięki: ${audio.sfx ? 'są' : 'wyłączone'}</button></div><p class="fine">Mapa: Natural Earth. Figury herbów i ikony: Game-icons.net, licencja CC BY 3.0. Kroje: Grenze Gotisch i Alegreya Sans, licencja OFL.</p>`);
 }
-let toastT = 0;
+let toastT = 0, warned = 0;
 function toast(s: string) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = window.setTimeout(() => $('toast').hidden = true, 3800); }
 function play(s: State) { game = s; show('play'); recolor(); hud(); flyTo(game.player); }
 function next() {
   if (game.over) { openPanel(`<header>${armsSvg(game.player)}<div><h2>${game.over === 'lost' ? 'Koniec rodu' : 'Hegemon'}</h2><p>${game.over === 'lost' ? 'Straciłeś ostatnią ziemię.' : 'Masz 35 prowincji i stolice dwóch rywali.'}</p></div></header>`); hud(); return; }
-  if (game.year >= game.end || game.over) return; pickArmy(-1); game = endTurn(game); const ok = store.set('auto', game); recolor(); hud();
+  if (game.year >= game.end || game.over) return; if (game.ev.now && warned !== game.year) { warned = game.year; yearReport(); $('pbody').scrollTop = 0; toast('Czeka decyzja. Zakończ rok jeszcze raz, jeśli nie chcesz jej podjąć.'); return; } pickArmy(-1); game = endTurn(game); { const w = game.log.join(' '); sfx(/Umiera/.test(w) ? 'bell' : /Bunt!|Wojna domowa|splądrowana|klątw|pada po/.test(w) ? 'bad' : /zwycięża|Krok do celu|Cel dziejowy/.test(w) ? 'win' : game.ev.now ? 'event' : 'year'); } const ok = store.set('auto', game); recolor(); hud();
   if (sel >= 0) openProv(sel);
   toast(game.year >= game.end ? `Rok ${game.year}. Koniec kampanii. Twoje miejsce: ${ranking(game).findIndex(r => r.f.id === game.player) + 1}.` : !ok ? 'Nie udało się zapisać gry w pamięci telefonu.' : game.log.slice(0, 2).join(' ') || game.dip.news[0] || `Rok ${game.year} minął spokojnie.`);
   if (game.over) { openPanel(`<header>${armsSvg(game.player)}<div><h2>${game.over === 'lost' ? 'Koniec rodu' : 'Hegemon'}</h2><p>${game.over === 'lost' ? `${fac(game.player)!.name} traci ostatnią ziemię w ${game.year} r.` : `Masz ${lands(game, game.player).length} prowincji i stolice dwóch rywali. Wygrywasz w ${game.year} r.`}</p></div></header>`); return; }
-  if (game.year >= game.end) openRank(); else if (sel < 0 && (game.dip.offers.length || game.log.length > 1 || game.rel.host?.y === game.year && F.sworn(game.rel.host.k, game.player) || game.log.some(l => /Wojna domowa|wojn[ęy] domow|Umiera|Przewr|Spisek|Bunt|Krucjata|Dżihad|Papież|buntownik/.test(l)) || game.nob.ask || game.nob.plot[game.player]?.y === game.year || game.rep.some(r => r.f.includes(game.player)) || game.dip.news.some(n => n.includes(fac(game.player)!.name)))) yearReport();
+  if (game.year >= game.end) openRank(); else if (sel < 0 && (game.dip.offers.length || game.ev.now || game.log.length > 1 || game.rel.host?.y === game.year && F.sworn(game.rel.host.k, game.player) || game.log.some(l => /Wojna domowa|wojn[ęy] domow|Umiera|Przewr|Spisek|Bunt|Krok do celu|Cel dziejowy|Mongoł|Krucjata|Dżihad|Papież|buntownik/.test(l)) || game.nob.ask || game.nob.plot[game.player]?.y === game.year || game.rep.some(r => r.f.includes(game.player)) || game.dip.news.some(n => n.includes(fac(game.player)!.name)))) yearReport();
 }
 
 // ---------- armie na mapie ----------
@@ -254,6 +257,23 @@ function faithClick(d: DOMStringMap): boolean {
   if (d.rel && s.dip.ap > 0) { const k = d.rel, m = k === 'tithe' ? F.tithe(s, f) && 'Rzym przyjmuje dar.' : k === 'penance' ? F.penance(s, f) && 'Klątwa zdjęta.' : k === 'anti' ? F.setAnti(s, f) && 'Masz własnego papieża.' : k === 'endow' ? F.endow(s, f) && 'Fundacja uspokaja kraj.' : k === 'crown' ? F.crownIt(s, f) && `Koronacja! ${C.rulerName(s, f)}: ${C.rulerTitle(s, f)}.` : k === 'call' ? F.call(s, f, F.isMus(f) ? 'j' : 'c', +d.at!) && `Ogłoszono świętą wojnę. Cel: ${P[+d.at!].name}.` : ''; return done(m || '', true); }
   return false;
 }
+// ---------- wydarzenia, cele i pierwsze kroki ----------
+function eventCard() {
+  const s = game, n = s.ev.now, f = s.player; if (!n) return s.ev.info ? `<p class="done">${s.ev.info}</p>` : ''; const e = E.byId(n.id);
+  return `<section class="holy"><div class="hs ev" style="background-image:url(${eventImg(e.a)})"><h3>${e.t}</h3></div><div class="hb"><p class="tale">${E.fill(s, f, n, e.x)}</p><div class="dips">${e.ch.map((c, k) => { const no = E.pickBlock(s, f, c), one = E.hint(s, f, n, c[1]); return `<button data-ev="${k}"${no ? ' disabled' : ''}><b>${c[0]}</b><small>${e.ch.length === 1 ? 'Dalej.' : c[2] === undefined ? one : `${Math.round(c[2] * 100)}%: ${one} Inaczej: ${E.hint(s, f, n, c[3]!)}`}${no ? ` ${cap1(no)}.` : ''}</small></button>`; }).join('')}</div></div></section>`;
+}
+function goalBox(id: string) {
+  const s = game, l = E.progress(s, id); if (!l.length) return ''; const y = s.ev.goal[id], k = l.filter(q => q.ok).length, inc = E.incMod(s, id);
+  return `<h3>Cel dziejowy</h3><p class="note">${fac(id)!.goal}. ${y ? `<b>Spełniony w ${y} r.</b> Stały dochód +5%, wierność rodów +6 i 4 prowincje więcej bez kary.` : `Gotowe: ${k} z ${l.length}.`}</p><ul class="steps">${l.map(q => `<li class="${q.ok ? 'ok' : ''}">${q.t}</li>`).join('')}</ul>${!y && id === s.player ? `<p class="note">Każdy krok: ${E.STEP_GOLD} grzywien. Całość: ${E.GOAL_GOLD} i stałe premie.</p>` : ''}${inc && id === s.player ? `<p class="note">Wydarzenia i cel zmieniają dziś dochód o ${sign(inc)}%.</p>` : ''}`;
+}
+function tutBox() { const s = game; if (s.year >= E.TUT_END || s.ev.tut.length >= E.TUT.length) return ''; return `<section class="tut"><h3>Pierwsze kroki</h3><ul class="steps">${E.TUT.map(([id, t, how]) => { const ok = s.ev.tut.includes(id); return `<li class="${ok ? 'ok' : ''}"><b>${t}</b>${ok ? '' : `<small>${how}</small>`}</li>`; }).join('')}</ul><p class="note">Za każdy krok ${E.TUT_GOLD} grzywien.</p></section>`; }
+function eventClick(d: DOMStringMap): boolean {
+  if (d.ev) { const g = game.gold[game.player], id = game.ev.now?.id ?? '', c = id ? E.byId(id).ch[+d.ev] : undefined, t = E.choose(game, +d.ev); if (!t) return true; game.ev.info = `<b>${c![0]}.</b> ${t}`; sfx(t.startsWith('Nie udało') ? 'bad' : game.gold[game.player] === g ? 'seal' : 'coin'); if (id === 'komnen') theme(game.player, fac(game.player)!.color); recolor(); hud(); store.set('auto', game); yearReport(); $('pbody').scrollTop = 0; return true; }
+  if (d.snd) { if (d.snd === 'm') setMusic(!audio.music); else audio.sfx = !audio.sfx; store.set('dzwiek', { m: audio.music, s: audio.sfx }); sfx('tap'); openMenu(); return true; } return false;
+}
+/** Nagradza pierwsze kroki zaraz po ich wykonaniu. */
+function lesson() { if (screen !== 'play') return; const l = E.tutor(game); if (l.length) { hud(); store.set('auto', game); sfx('coin'); toast(`${l.join(', ')}: gotowe. Nagroda ${l.length * E.TUT_GOLD} grzywien.`); } }
+const MOOD: Record<string, Mood> = { lat: 'lat', slav: 'slav', nord: 'nord', ort: 'ort', isl: 'isl' }, tune = () => { if (bv && !$('battle').hidden) return; setMood(MOOD[G.culture(screen === 'title' ? 'pol' : screen === 'pick' ? pick : game.player)] ?? 'lat', screen === 'play' ? game.seed % 9973 : 11); };
 function openForge() {
   const s = game, f = s.player, e = eliteOf(f), u = UNITS[e], b = UNITS[u.base!]; const row = (k: keyof typeof SKN) => u[k] === b[k] ? '' : `<dt>${SKN[k][0].toUpperCase() + SKN[k].slice(1)}</dt><dd>${u[k]} <small>zwykle ${b[k]}</small></dd>`;
   openPanel(`<header>${armsSvg(f)}<div><h2>Wojsko</h2><p><button class="link" data-land="${f}">${fac(f)!.name}</button>, formacja i ulepszenia</p></div></header>
@@ -315,22 +335,22 @@ function runBattle() {
   const { a, foe, at } = pend!, o: Outcome = foe ? G.march(game, a, at) : G.assault(game, a); pend = null; if (!o.r) { $('battle').hidden = true; toast(o.msg ?? ''); refresh(); return; }
   playBattle(o.r, o.sides!, P[at].terrain, !!o.assault, o.taken ? `${P[at].name} jest w Twoich rękach.` : '');
 }
-function playBattle(r: NonNullable<Outcome['r']>, sd: NonNullable<Outcome['sides']>, ter: typeof P[number]['terrain'], assault: boolean, note: string) {
-  $('battle').hidden = false; $('battle').scrollTop = 0; $('toast').hidden = true; const col = (f: string) => fac(f)?.color ?? '#b9ad97', nm = (f: string) => fac(f)?.name ?? 'Niezależni'; store.set('auto', game);
+function playBattle(r: NonNullable<Outcome['r']>, sd: NonNullable<Outcome['sides']>, ter: typeof P[number]['terrain'], assault: boolean, note: string, by = '') {
+  $('battle').hidden = false; $('battle').scrollTop = 0; $('toast').hidden = true; const col = (f: string) => fac(f)?.color ?? '#b9ad97', nm = (f: string) => fac(f)?.name ?? (by || 'Niezależni'); store.set('auto', game);
   $('bbody').innerHTML = `<div class="btop">${armsSvg(sd[0].f)}<div><b id="m0"></b><small>${nm(sd[0].f)}</small></div><h2 id="phase"></h2><div class="rt"><b id="m1"></b><small>${nm(sd[1].f)}</small></div>${armsSvg(sd[1].f || 'none')}</div><canvas id="field" role="img" aria-label="Przebieg bitwy"></canvas><p id="bev"></p><div id="bend"><div class="row"><button data-act="fast">Szybciej</button><button data-act="skip">Pokaż wynik</button></div></div>`;
   const cv = $<HTMLCanvasElement>('field'), b = cv.getBoundingClientRect(); cv.width = Math.round(b.width * dpr); cv.height = Math.round(b.height * dpr); const lost = [0, 0];
   bv = new BattleView(cv, r, [sd[0], sd[1]], [col(sd[0].f), col(sd[1].f) === col(sd[0].f) ? '#b9ad97' : col(sd[1].f)], ter, assault, (i, last) => {
     const f = r.frames[i]; lost[0] += f.lost[0]; lost[1] += f.lost[1]; $('phase').textContent = PHASE[f.phase]; for (const s of [0, 1]) $('m' + s).textContent = num(r.start[s] - lost[s]);
-    $('bev').textContent = f.ev.map(e => { const s = +e[0], t = e.slice(2); return `${nm(sd[s].f)}: ${t}.`; }).join(' ') || (f.phase === 'start' ? '' : `Straty: ${num(f.lost[0])} i ${num(f.lost[1])}.`);
-    if (last) { const me = sd[0].f === game.player ? 0 : 1, win = r.win === me; $('bend').innerHTML = `<h2 class="${win ? 'won' : 'lose'}">${win ? 'Zwycięstwo' : 'Porażka'}</h2>${note ? `<p><b>${note}</b></p>` : ''}<p>Straty: ${nm(sd[0].f)} ${num(r.lost[0])}, ${nm(sd[1].f)} ${num(r.lost[1])}.</p><h3>Dlaczego?</h3><ol>${r.why.map(w => `<li>${w}</li>`).join('')}</ol><div class="row"><button class="big" data-act="endbattle">Wróć na mapę</button></div>`; $('bend').scrollIntoView({ block: 'nearest' }); }
-  }); bv.run(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) bv.skip();
+    sfx(f.phase === 'start' ? 'horn' : f.phase === 'fire' ? 'volley' : f.phase === 'charge' ? 'charge' : f.phase === 'rout' ? 'rout' : 'hit'); if (f.phase === 'melee') for (let k = 1; k < 9; k++) setTimeout(() => bv && !$('battle').hidden && sfx('hit', .03), k * 130); $('bev').textContent = f.ev.map(e => { const s = +e[0], t = e.slice(2); return `${nm(sd[s].f)}: ${t}.`; }).join(' ') || (f.phase === 'start' ? '' : `Straty: ${num(f.lost[0])} i ${num(f.lost[1])}.`);
+    if (last) { const me = sd[0].f === game.player ? 0 : 1, win = r.win === me; sfx(win ? 'win' : 'lose'); $('bend').innerHTML = `<h2 class="${win ? 'won' : 'lose'}">${win ? 'Zwycięstwo' : 'Porażka'}</h2>${note ? `<p><b>${note}</b></p>` : ''}<p>Straty: ${nm(sd[0].f)} ${num(r.lost[0])}, ${nm(sd[1].f)} ${num(r.lost[1])}.</p><h3>Dlaczego?</h3><ol>${r.why.map(w => `<li>${w}</li>`).join('')}</ol><div class="row"><button class="big" data-act="endbattle">Wróć na mapę</button></div>`; $('bend').scrollIntoView({ block: 'nearest' }); }
+  }); bv.run(); setMood('war', r.start[0] % 997); if (matchMedia('(prefers-reduced-motion: reduce)').matches) bv.skip();
 }
 function yearReport() {
-  openPanel(`<header>${armsSvg(game.player)}<div><h2>Rok ${game.year}</h2><p>Co się wydarzyło</p></div></header>${game.rel.host && (F.sworn(game.rel.host.k, game.player) || game.owner[game.rel.host.at] === game.player) && (game.year - game.rel.host.y < 1 || game.year >= game.rel.host.go) ? holyCard() : ''}${askCard()}${offers()}${game.log.map(l => `<p class="note">${l}</p>`).join('')}${game.rep.map((r, ri) => [r, ri] as const).filter(([r]) => r.f.includes(game.player)).map(([r, ri]) => { const me = r.f[0] === game.player ? 0 : 1, w = r.win === me, foe = fac(r.f[1 - me])?.name ?? 'Niezależni'; return `<div class="rep"><h3>${{ pole: 'Bitwa', szturm: 'Szturm', morze: 'Starcie na morzu' }[r.kind]}: <button class="link" data-prov="${r.at}">${P[r.at].name}</button></h3><p><b class="${w ? 'won' : 'lose'}">${w ? 'Zwycięstwo' : 'Porażka'}.</b> Przeciwnik: ${foe}. Twoje straty: ${num(r.lost[me])}${r.kind === 'morze' ? plural(r.lost[me], ' statek', ' statki', ' statków') : ''}, wroga: ${num(r.lost[1 - me])}.</p><ol>${r.why.map(q => `<li>${q}</li>`).join('')}</ol>${r.show ? `<div class="row"><button data-replay="${ri}">Obejrzyj bitwę</button></div>` : ''}</div>`; }).join('')}${game.court.news.length ? `<h3>Na dworze</h3><ul class="news">${game.court.news.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}${game.dip.news.length ? `<h3>Wieści ze świata</h3><ul class="news">${game.dip.news.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}`);
+  openPanel(`<header>${armsSvg(game.player)}<div><h2>Rok ${game.year}</h2><p>Co się wydarzyło</p></div></header>${game.rel.host && (F.sworn(game.rel.host.k, game.player) || game.owner[game.rel.host.at] === game.player) && (game.year - game.rel.host.y < 1 || game.year >= game.rel.host.go) ? holyCard() : ''}${eventCard()}${askCard()}${offers()}${game.log.map(l => `<p class="note">${l}</p>`).join('')}${game.rep.map((r, ri) => [r, ri] as const).filter(([r]) => r.f.includes(game.player)).map(([r, ri]) => { const me = r.f[0] === game.player ? 0 : 1, w = r.win === me, foe = r.by ?? fac(r.f[1 - me])?.name ?? 'Niezależni'; return `<div class="rep"><h3>${{ pole: 'Bitwa', szturm: 'Szturm', morze: 'Starcie na morzu' }[r.kind]}: <button class="link" data-prov="${r.at}">${P[r.at].name}</button></h3><p><b class="${w ? 'won' : 'lose'}">${w ? 'Zwycięstwo' : 'Porażka'}.</b> Przeciwnik: ${foe}. Twoje straty: ${num(r.lost[me])}${r.kind === 'morze' ? plural(r.lost[me], ' statek', ' statki', ' statków') : ''}, wroga: ${num(r.lost[1 - me])}.</p><ol>${r.why.map(q => `<li>${q}</li>`).join('')}</ol>${r.show ? `<div class="row"><button data-replay="${ri}">Obejrzyj bitwę</button></div>` : ''}</div>`; }).join('')}${game.court.news.length ? `<h3>Na dworze</h3><ul class="news">${game.court.news.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}${game.dip.news.length ? `<h3>Wieści ze świata</h3><ul class="news">${game.dip.news.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}`);
 }
 function warClick(d: DOMStringMap): boolean {
   const a = mineArmy();
-  if (nobleClick(d) || faithClick(d)) return true; if (d.army) { openArmy(+d.army); return true; }
+  if (nobleClick(d) || faithClick(d) || eventClick(d)) return true; if (d.army) { openArmy(+d.army); return true; }
   if (d.tab) { tab = d.tab as typeof tab; const t = $('pbody').scrollTop; openProv(sel); $('pbody').scrollTop = t; return true; }
   if (d.build) { G.startBuild(game, sel, d.build as BId); keep(); return true; }
   if (d.rec) { G.recruit(game, sel, d.rec as UT); keep(); return true; } if (d.unrec) { G.unrecruit(game, sel, d.unrec as UT); keep(); return true; }
@@ -340,7 +360,7 @@ function warClick(d: DOMStringMap): boolean {
   if (d.act === 'court') { openCourt(); return true; } if (d.act === 'forge') { openForge(); return true; }
   if (d.act === 'feast' && game.dip.ap > 0 && C.feast(game, game.player)) { game.dip.ap--; hud(); openCourt(); store.set('auto', game); return true; }
   if (d.act === 'spouse' && game.dip.ap > 0) { const n = C.seekSpouse(game, game.player); if (n) { game.dip.ap--; openCourt(); store.set('auto', game); toast(`Ślub: ${n}.`); } return true; }
-  if (d.dip) { envoyAct(d.dip, d.to!, d.term as X.Term); return true; } if (d.offer) { answer(+d.offer, d.yes === '1'); return true; } if (d.replay) { const r = game.rep[+d.replay]; playBattle(r.show!.r, r.show!.sides, r.show!.ter as typeof P[number]['terrain'], r.kind === 'szturm', ''); return true; }
+  if (d.dip) { envoyAct(d.dip, d.to!, d.term as X.Term); return true; } if (d.offer) { answer(+d.offer, d.yes === '1'); return true; } if (d.replay) { const r = game.rep[+d.replay]; playBattle(r.show!.r, r.show!.sides, r.show!.ter as typeof P[number]['terrain'], r.kind === 'szturm', '', r.by); return true; }
   if (d.war) { if (G.declare(game, game.player, d.war)) toastAfter(`Wojna: ${fac(d.war)!.name}.`, () => { if (a) refresh(); else { recolor(); openLand(d.war!); } }); return true; }
   if (d.tac && (pend?.a ?? a)) { const q = pend?.a ?? a!; q.tac = d.tac as Tac; if (pend) preBattle(pend.a, pend.foe, pend.at); else keep(); return true; }
   if (d.unit && a) { unit = unit === +d.unit ? -1 : +d.unit; keep(); return true; }
@@ -361,7 +381,7 @@ function toastAfter(s: string, f: () => void) { f(); hud(); store.set('auto', ga
 
 
 document.addEventListener('click', e => {
-  const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
+  unlock(); tune(); const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset; sfx(d.build ? 'build' : d.rec ? 'horn' : /^(ally|trade|pass|peace|vassal|wed)/.test(d.dip ?? '') || d.ask || d.rel ? 'seal' : 'tap'); queueMicrotask(() => { tune(); lesson(); });
   if (d.f) { pick = d.f; card(); flyTo(pick); }
   if (d.mode) { mode = d.mode as Mode; recolor(); }
   if (d.level) { level = +d.level; $('lvl').textContent = LVL[level]; for (const q of document.querySelectorAll<HTMLElement>('[data-level]')) q.setAttribute('aria-pressed', String(q === b)); }
@@ -412,6 +432,7 @@ function frame(now: number) {
   else if (!drag && Math.hypot(vel.x, vel.y) > .3) { cam.x -= vel.x / cam.z; cam.y -= vel.y / cam.z; const k = Math.exp(-dt * 5); vel.x *= k; vel.y *= k; clampCam(); }
   if (dirty) { dirty = false; view.draw(cam, vw, vh); overlay(); }
 }
+{ const q = store.get('dzwiek') as { m?: boolean; s?: boolean } | null; if (q) { audio.music = q.m !== false; audio.sfx = q.s !== false; } } ov.addEventListener('pointerup', () => { unlock(); tune(); queueMicrotask(lesson); });
 try {
   view = new View(gl, () => dirty = true); resize(); addEventListener('resize', resize); show('title'); recolor();
   cam.z = minZ() * 1.5; cam.x = 2500 - (wide() ? vw * .2 / cam.z : 0); cam.y = 1750 + (wide() ? 0 : vh * .2 / cam.z); clampCam(); document.fonts.ready.then(() => dirty = true); requestAnimationFrame(frame);

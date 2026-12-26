@@ -4,6 +4,7 @@ import { besieger, culture, fac, garMax, isCapital, lands, NAMES, roll, type Sta
 import { addAggr, say } from './diplo.ts';
 import * as C from './people.ts';
 import { loyBy } from './faith.ts';
+import { loyBy as goalLoy } from './events.ts';
 import { P } from './world.ts';
 export type Law = 'prim' | 'sen' | 'elek' | 'wyb';
 export const LAWS: Record<Law, [string, string]> = {
@@ -31,7 +32,7 @@ export function loyWhy(s: State, h: House): [string, number][] {
   const f = h.f, w: [string, number][] = [], n = lands(s, f).length, k = C.king(s, f), d = C.rule(s, f, 'dip') - 5, t = s.tax[f];
   if (d) w.push([d > 0 ? 'zręczny władca' : 'niezręczny władca', d * 3]); if (t !== 1) w.push([t ? 'wysoki podatek' : 'niski podatek', t ? -14 : 8]); if (h.amb) w.push(['ambicja rodu', -5 * h.amb]);
   if ((s.court.shaky[f] ?? 0) > s.year) w.push(['chwiejny tron', -10]); if (k && C.ageOf(s, k) < 16) w.push(['dziecko na tronie', -8]); if (n > 12) w.push(['za duże państwo', -Math.min(24, (n - 12) * 2)]);
-  if (s.gold[f] < 0) w.push(['długi skarbu', -10]); if (C.load(s, f) >= 75) w.push(['władca u kresu sił', -8]); if (f === 'hre') w.push(['dumni książęta', -6]); w.push(...loyBy(s, f));
+  if (s.gold[f] < 0) w.push(['długi skarbu', -10]); if (C.load(s, f) >= 75) w.push(['władca u kresu sił', -8]); if (f === 'hre') w.push(['dumni książęta', -6]); w.push(...loyBy(s, f), ...goalLoy(s, f));
   if (Object.values(s.nob.hold).some(q => q.k === 'h' && q.id === h.id)) w.push(['nadane lenno', 16]); const m = Math.round(h.mem); if (m) w.push([m > 0 ? 'pamięć o łaskach' : 'pamięć o krzywdach', m]); return w;
 }
 export const loyalty = (s: State, h: House) => clamp(Math.round(50 + loyWhy(s, h).reduce((a, q) => a + q[1], 0)), 0, 100);

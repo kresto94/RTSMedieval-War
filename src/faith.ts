@@ -33,6 +33,9 @@ export function unrestBy(s: State, f: string): [string, number][] { const w: [st
 /** Napaść chrześcijanina na katolika psuje łaskę, na papieża najbardziej. */
 export function onWar(s: State, a: string, b: string, why: string) { if (isCat(a) && isCat(b)) { if (b === 'pap') feel(s, a, -30); else if (!cursed(s, b)) feel(s, a, why ? -4 : -10); } }
 
+/** Zmiana łaski z wydarzenia. */
+export const grace = feel;
+
 // ---------- czyny ----------
 export function tithe(s: State, f: string) { if (!isCat(f) || f === 'pap' || s.gold[f] < TITHE) return false; s.gold[f] -= TITHE; if (lands(s, 'pap').length) s.gold.pap += TITHE; feel(s, f, 10); C.deed(s, f, 'gift'); return true; }
 export function bishops(s: State, f: string, who: 'k' | 'p') { if (!isCat(f) || f === 'pap' || (s.rel.inv[f] ?? 'p') === who) return false; s.rel.inv[f] = who; if (who === 'k') feel(s, f, -8); return true; }
