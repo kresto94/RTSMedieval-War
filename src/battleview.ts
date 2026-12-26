@@ -3,10 +3,10 @@ import { bt, men, UNITS, type Result, type Side, type UT } from './battle.ts';
 import { load, pic, tint } from './art.ts';
 import { canvas } from './paint.ts';
 import type { Cult } from './scenes.ts';
-import { ready, sprite, SPR, FOOT } from './soldiers.ts';
+import { LOOKS, ready, sprite, SPR, FOOT } from './soldiers.ts';
 import { rng } from './rng.ts';
 import type { Terrain } from './world.ts';
-interface Fig { s: number; t: UT; sec: number; w: number; x: number; y: number; ox: number; oy: number; hx: number; hy: number; dead: number; flee: boolean; ph: number; kind: string }
+interface Fig { s: number; t: UT; sec: number; w: number; x: number; y: number; ox: number; oy: number; hx: number; hy: number; dead: number; flee: boolean; ph: number; kind: string; look: number; k: number }
 interface Shot { x0: number; y0: number; x1: number; y1: number; t: number; d: number }
 export const PHASE = { start: 'Wojska stają w szyku', fire: 'Ostrzał', charge: 'Szarża', melee: 'Zwarcie', rout: 'Pościg' };
 const W = 1000, H = 560;
@@ -21,12 +21,19 @@ export class BattleView {
       // Każdy rodzaj wojska ma własny raster: koń zajmuje dwa razy więcej miejsca, więc jeździec oznacza więcej ludzi.
       const u = sides[s].units.filter(q => assault || q.s === sec), H0 = assault ? 430 : 140, cy = assault || sec === 3 ? 290 : 118 + sec * 172, dir = s ? 1 : -1, tight = sec === 3 ? .72 : 1; let back = 92 + (sec === 3 ? 300 : 0) + (assault && s ? 62 : 0);
       for (const kind of ['cav', 'inf', 'mis', 'eng']) {
-        const cav = kind === 'cav', wt = this.per * (cav ? 1.8 : kind === 'eng' ? 2 : 1), dy = cav ? 45 : kind === 'eng' ? 52 : assault ? 44 : 32, dx = (cav ? 62 : kind === 'eng' ? 58 : 34) * tight, rows = Math.max(1, Math.floor(H0 / dy)), list = u.filter(q => UNITS[q.t].kind === kind).sort((a, b) => a.t < b.t ? -1 : 1).flatMap(q => Array.from({ length: Math.max(1, Math.round(q.n / wt)) }, () => q.t)); if (!list.length) continue; if (cav) back += 12;
-        list.forEach((t, k) => { const c = Math.floor(k / rows), inCol = Math.min(rows, list.length - c * rows), x = W / 2 + dir * (back + c * dx), y = cy + (k % rows - (inCol - 1) / 2) * dy + (c % 2 ? dy * .3 : -dy * .1), f: Fig = { s, t, sec, w: wt, x: x + dir * 150, y, ox: x + dir * 150, oy: y, hx: x + (R() - .5) * (cav ? 22 : 15), hy: y + (R() - .5) * 11, dead: 0, flee: false, ph: R(), kind }; this.figs.push(f); });
+        const cav = kind === 'cav', wt = this.per * (cav ? 1.8 : kind === 'eng' ? 4 : 1), dy = cav ? 45 : kind === 'eng' ? 70 : assault ? 44 : 32, dx = (cav ? 62 : kind === 'eng' ? 90 : 34) * tight, rows = Math.max(1, Math.floor(H0 / dy)), list = u.filter(q => UNITS[q.t].kind === kind).sort((a, b) => a.t < b.t ? -1 : 1).flatMap(q => Array.from({ length: Math.max(1, Math.round(q.n / wt)) }, () => q.t)); if (!list.length) continue; if (cav) back += 12; if (kind === 'eng') back += 26;
+        list.forEach((t, k) => { const c = Math.floor(k / rows), inCol = Math.min(rows, list.length - c * rows), x = W / 2 + dir * (back + c * dx), y = cy + (k % rows - (inCol - 1) / 2) * dy + (c % 2 ? dy * .3 : -dy * .1), f: Fig = { s, t, sec, w: wt, x: x + dir * 150, y, ox: x + dir * 150, oy: y, hx: x + (R() - .5) * (cav ? 22 : 15), hy: y + (R() - .5) * 11, dead: 0, flee: false, ph: R(), kind, look: 0, k: 1 }; f.look = (k * 2 + c + (R() < .3 ? 1 : 0)) % LOOKS; f.k = kind === 'eng' ? 1.08 : .95 + R() * .1; this.figs.push(f); });
         back += Math.ceil(list.length / rows) * dx + (cav ? 4 : 0);
       }
     }
-    this.paint(); this.step(); void Promise.all([ready(sides.flatMap((q, i) => q.units.map(u => [u.t, cols[i]] as [UT, string]))), load('b_' + ter), ...(assault ? ['log', 'mud', 'stone'].flatMap(k => [load('b_w_' + k), load('b_w_' + k + '_m')]) : [])]).then(() => { this.paint(); this.draw(); });
+    // Przy szturmie cały szyk stoi w jednym rzędzie, więc długi szyk ścieśnia się do szerokości ekranu.
+    if (assault) for (const s of [0, 1]) { const l = this.figs.filter(q => q.s === s), near = Math.min(...l.map(q => Math.abs(q.hx - W / 2))), far = Math.max(...l.map(q => Math.abs(q.hx - W / 2))), lim = Math.min(W, this.vis) / 2 - 48; if (far > lim && far > near) for (const q of l) { const d = Math.abs(q.hx - W / 2), n = near + (d - near) * Math.max(.3, (lim - near) / (far - near)), m = (s ? 1 : -1) * (n - d); q.hx += m; q.x += m; q.ox += m; } }
+    this.paint(); this.step(); void Promise.all([ready(sides.flatMap((q, i) => q.units.map(u => [u.t, cols[i]] as [UT, string]))), load('b_' + ter), ...(assault ? ['log', 'mud', 'stone'].flatMap(k => [load('b_w_' + k), load('b_w_' + k + '_m')]) : [])]).then(() => { this.paint(); this.warm(); this.draw(); });
+  }
+  /** Klatki szykowane po trochu z wyprzedzeniem, żeby bitwa się nie zacinała. */
+  todo: (() => void)[] = [];
+  warm() {
+    const seen = new Set<string>(); for (const q of this.figs) { const k = q.s + q.t + q.look; if (seen.has(k)) continue; seen.add(k); for (const [st, hit] of [[0, 0], [1, 0], [3, 0], [0, 1], [0, 2]]) this.todo.push(() => { sprite(q.t, this.cols[q.s], st, hit, q.s === 1, q.look); }); }
   }
   paint() {
     const c = this.bg = canvas(W * 1.6, H * 1.6), g = c.getContext('2d')!; g.scale(1.6, 1.6); const im = pic('b_' + this.ter); if (im) g.drawImage(im, 0, 0, W, H); else { g.fillStyle = '#7f8d4c'; g.fillRect(0, 0, W, H); }
@@ -54,9 +61,9 @@ export class BattleView {
   }
   draw() {
     const g = this.cv.getContext('2d')!, k = this.cv.width / this.vis, off = (W - this.vis) / 2; g.setTransform(k, 0, 0, k, -off * k, 0); g.drawImage(this.bg, 0, 0, W, H); if (off < 0) for (const x of [0, W]) { g.save(); g.translate(x * 2, 0); g.scale(-1, 1); g.drawImage(this.bg, 0, 0, W, H); g.restore(); } const now = performance.now() / 1000, f = this.r.frames[Math.min(this.i, this.r.frames.length - 1)];
-    const show = (q: Fig) => { const moving = Math.abs(q.x - q.hx) > 3 && !(f.phase === 'melee' && !q.flee) || q.flee, fight = !this.done && !q.flee && (f.phase === 'melee' && q.kind !== 'eng' && q.sec < 3 || f.phase === 'charge' && UNITS[q.t].charge >= 3) || (f.phase === 'fire' && UNITS[q.t].fire > 2), step = moving ? Math.floor(q.ph * 4) : 0, hit = fight ? [0, 1, 2, 1][Math.floor((now * 3 + q.ph * 9 + q.hy) % 4)] : 0; return sprite(q.t, this.cols[q.s], step, hit, (q.s === 1) !== q.flee); };
-    const Z = this.assault ? .98 : 1; for (const q of this.figs) if (q.dead) { g.save(); g.translate(q.x, q.y); g.rotate((q.s ? 1 : -1) * Math.min(1, q.dead * 1.2) * 1.5); g.globalAlpha = q.dead > 1.2 ? .5 : .9; g.drawImage(sprite(q.t, this.cols[q.s], 0, 0, q.s === 1), -SPR / 2 * Z, -FOOT * Z, SPR * Z, SPR * Z); g.restore(); }
-    for (const q of this.figs.filter(q => !q.dead && q.x > -60 && q.x < W + 60).sort((a, b) => a.y - b.y)) { g.fillStyle = 'rgba(24,14,8,.34)'; g.beginPath(); g.ellipse(q.x, q.y + 1, q.kind === 'cav' ? 24 : 11, 4.5, 0, 0, 7); g.fill(); g.drawImage(show(q), q.x - SPR / 2 * Z, q.y - FOOT * Z, SPR * Z, SPR * Z); }
+    const show = (q: Fig) => { const moving = Math.abs(q.x - q.hx) > 3 && !(f.phase === 'melee' && !q.flee) || q.flee, fight = !this.done && !q.flee && (f.phase === 'melee' && q.kind !== 'eng' && q.sec < 3 || f.phase === 'charge' && UNITS[q.t].charge >= 3) || (f.phase === 'fire' && UNITS[q.t].fire > 2), step = moving ? Math.floor(q.ph * 4) : 0, hit = fight ? [0, 1, 2, 1][Math.floor((now * 3 + q.ph * 9 + q.hy) % 4)] : 0; return sprite(q.t, this.cols[q.s], step, hit, (q.s === 1) !== q.flee, q.look); };
+    for (let i = 0; i < 2; i++) this.todo.shift()?.(); const Z0 = this.assault ? .98 : 1; for (const q of this.figs) if (q.dead) { const Z = Z0 * q.k; g.save(); g.translate(q.x, q.y); g.rotate((q.s ? 1 : -1) * Math.min(1, q.dead * 1.2) * 1.5); g.globalAlpha = q.dead > 1.2 ? .5 : .9; g.drawImage(sprite(q.t, this.cols[q.s], 0, 0, q.s === 1, q.look), -SPR / 2 * Z, -FOOT * Z, SPR * Z, SPR * Z); g.restore(); }
+    for (const q of this.figs.filter(q => !q.dead && q.x > -60 && q.x < W + 60).sort((a, b) => a.y - b.y)) { const Z = Z0 * q.k; g.fillStyle = 'rgba(24,14,8,.34)'; g.beginPath(); g.ellipse(q.x, q.y + 1, q.kind === 'cav' ? 24 : q.kind === 'eng' ? 34 : 11, q.kind === 'eng' ? 7 : 4.5, 0, 0, 7); g.fill(); g.drawImage(show(q), q.x - SPR / 2 * Z, q.y - FOOT * Z, SPR * Z, SPR * Z); }
     g.strokeStyle = '#3a2413'; g.lineWidth = 1.1; for (const a of this.shots) if (a.t > 0) { const t = Math.min(1, a.t), p = (t: number) => [a.x0 + (a.x1 - a.x0) * t, a.y0 + (a.y1 - a.y0) * t - Math.sin(t * Math.PI) * 74], [x, y] = p(t), [u, v] = p(Math.max(0, t - .035)); g.beginPath(); g.moveTo(u, v); g.lineTo(x, y); g.stroke(); }
     this.sky(g, now, off);
     if (!this.assault && this.lanes === 3) { const c = f.c; for (const s of [0, 1]) for (let i = 0; i < 3; i++) { const q = c[s][i], x = s ? W - off - 96 : off + 16, y = 40 + i * 172, m0 = Math.max(1, this.r.frames[0].c[s][i].mor); g.fillStyle = '#241812'; g.fillRect(x, y, 80, 11); g.fillStyle = q.out ? '#8d8371' : q.mor / m0 > .5 ? '#ffd45e' : '#e2502f'; if (!q.out) g.fillRect(x + 2, y + 2, 76 * Math.min(1, q.mor / m0), 7); g.font = '700 17px "Alegreya Sans",sans-serif'; g.textAlign = s ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,244,224,.9)'; const l = q.out ? 'rozbity' : String(q.men), tx = s ? x + 80 : x; g.strokeText(l, tx, y + 28); g.fillStyle = '#241812'; g.fillText(l, tx, y + 28); g.strokeStyle = '#241812'; } }

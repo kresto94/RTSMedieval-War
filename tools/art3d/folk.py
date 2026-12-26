@@ -50,7 +50,7 @@ def headwear(k,v,E,hm,c,c2,rng):
     elif k in('cap','fur','turban','veil'):helmet(k,E,v,'slav')
 def civil(cu,fr,K):
     K=dict(K or {});i=K.get('seed',7);rng=np.random.default_rng(i*131+17);fem=K.get('sex')=='female';act=K.get('act');aim=dict(K.get('aim') or ACT[act or 'stoi']);st=.0 if K.get('aim') else (.0,.30,-.30)[fr%3]
-    for sd,q in(('L',1),('R',-1)):f=st*q+(.06 if sd=='L' else -.05);aim.setdefault('upperleg01.'+sd,(q*.08,-.75*f,-1));aim.setdefault('lowerleg01.'+sd,(q*.03,.10+(.65 if f<0 else .05)*abs(f),-1))
+    if 'upperleg01.L' not in aim:from soldier import STEP;aim['ik']=STEP[0 if K.get('aim') else fr%3]      # stopy pod biodrami
     old=K.get('old',.1);ex={k:q for k,q in fc.features(rng,i,fem,25+old*50).items() if not k.startswith('expression')};wt=['average','max','average','min'][i%4]
     try:v0=shape('female' if fem else 'male','young','average',wt,ex,('old',old))
     except OSError:v0=shape('female' if fem else 'male','young','average','average',ex,('old',old))

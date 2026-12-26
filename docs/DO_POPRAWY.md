@@ -8,6 +8,9 @@ Lista narastająca. Pozycja znika dopiero po naprawie albo po świadomej decyzji
 4. Test na telefonie: tempo odkryć, szanse w oblężeniach, wpływ pogody i trudność poziomów w odczuciu gracza.
 
 ## Załatwione w tej partii
+- Piechota: stopy stoją pod biodrami, krok i cios mają właściwe pochylenie tułowia. To samo u przechodniów w scenach wydarzeń.
+- Tłumy w bitwie: w każdym oddziale trzy różne postacie (hełm, twarz, zarost, odzież, tarcza, maść konia) i drobne różnice wzrostu.
+- Machina oblężnicza: nowa, z przeciwwagą, kołowrotem i dwuosobową obsługą; przy szturmie szyk mieści się na ekranie.
 - Wojska: 47 oddziałów od nowa (surkoty, kropierze, pancerze lamelkowe, miecze, karwasze, mocniejsze konie w różnych maściach).
 - Dziewczynki: 16 portretów z różnymi rysami, wiekiem, fryzurą i strojem.
 - Kopalnia: skalny klif, sztolnie z torami, kołowrót nad szybem, piec i hałdy rudy.

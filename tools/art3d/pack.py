@@ -10,8 +10,9 @@ def clean(im):  # przezroczyste piksele na zero, żeby plik był mniejszy
 TY=[f'{t}_{c}' for t in('levy','spear','axe','bow','xbow','light','harch','knight') for c in('west','rus','isl')]+['siege_west']+['e_%s_x'%f for f in('pol','hre','fra','eng','sco','den','nor','swe','hun','rus','byz','ven','cas','egy','rum','pap','sic','alm','wal','ire','zak','mon')]
 def sol():
     for t in TY:
-        a=Image.new('RGBA',(960,192));m=Image.new('L',(960,192))
-        for f in range(5):a.paste(clean(white(f'{T}/sol/{t}_{f}.png')),(f*192,0));m.paste(mask(f'{T}/sol/{t}_{f}_m.png'),(f*192,0))
+        n=1 if t=='siege_west' else 3;a=Image.new('RGBA',(960,192*n));m=Image.new('L',a.size)      # rząd na każdego z trzech ludzi
+        for v in range(n):
+            for f in range(5):q=f'{T}/sol/{t}_{f}'+(f'v{v}' if v else '');a.paste(clean(white(q+'.png')),(f*192,v*192));m.paste(mask(q+'_m.png'),(f*192,v*192))
         save(a.transpose(Image.FLIP_LEFT_RIGHT),'s_'+t,78,alpha_quality=70);save(m.transpose(Image.FLIP_LEFT_RIGHT),'sm_'+t,55)
 def troops():
     A=Image.new('RGBA',(264*9,240*6));M=Image.new('L',A.size)
