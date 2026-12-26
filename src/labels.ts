@@ -4,7 +4,7 @@ import { CELL, GRID, MAP, P } from './world.ts';
 export interface Label { id: string; text: string; x: number; y: number; ang: number; len: number; hgt: number }
 const STEP = 25, ANG = [0, -.18, .18, -.36, .36, -.56, .56];
 /** Szerokość napisu w wysokościach litery, z zapasem na odstępy. */
-const wide = (t: string) => t.length * .56 + .5;
+export const wide = (t: string) => t.length * .56 + .5;
 export function countryLabels(owner: string[]): Label[] {
   const W = MAP.grid.w, H = MAP.grid.h, out: Label[] = [];
   for (const f of FACTIONS) {
